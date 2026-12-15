@@ -1,0 +1,127 @@
+import AppKit
+import StacheKit
+import SwiftUI
+
+struct SettingsView: View {
+    var body: some View {
+        TabView {
+            Tab("General", systemImage: "gearshape") {
+                GeneralSettings()
+            }
+            Tab("Projects", systemImage: "folder.badge.gearshape") {
+                ProjectFolderSettings()
+            }
+        }
+        .frame(width: 500)
+    }
+}
+
+private struct GeneralSettings: View {
+    @AppStorage("removalMode") private var removalMode: RemovalMode = .trash
+
+    var body: some View {
+        Form {
+            Picker("When cleaning:", selection: $removalMode) {
+                ForEach(RemovalMode.allCases) { mode in
+                    Text(mode.label).tag(mode)
+                }
+            }
+            .pickerStyle(.radioGroup)
+
+            Text(removalMode == .trash
+                 ? "Files go to the Trash so you can put them back. The space is freed when you empty the Trash."
+                 : "Files are deleted right away and can't be put back.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text("Simulators, runtimes, Homebrew packages and git worktrees are always removed by their own tools and don't go to the Trash.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
+    }
+}
+
+/// The folders the Projects page searches for node_modules and other build folders.
+private struct ProjectFolderSettings: View {
+    @Environment(AppModel.self) private var appModel
+    @State private var folders: [URL] = ProjectFolders.current()
+    @State private var isCustom = ProjectFolders.defaults.stringArray(forKey: ProjectFolders.key) != nil
+    @State private var selection: URL?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Projects searches these folders, and every folder inside them, for node_modules and other build folders.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            List(selection: $selection) {
+                ForEach(folders, id: \.self) { folder in
+                    Label {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(folder.lastPathComponent)
+                            Text(LocalFiles.abbreviate(folder.path, home: FileManager.default.homeDirectoryForCurrentUser))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: LocalFiles.isFolder(folder) ? "folder" : "questionmark.folder")
+                    }
+                    .tag(folder)
+                }
+            }
+            .frame(height: 180)
+            .overlay {
+                if folders.isEmpty {
+                    Text("No folders. Add the ones that hold your code.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            HStack {
+                Button("Add Folder…", systemImage: "plus", action: addFolder)
+                Button("Remove", systemImage: "minus") {
+                    folders.removeAll { $0 == selection }
+                    selection = nil
+                    save()
+                }
+                .disabled(selection == nil)
+                Spacer()
+                Button("Use Detected Folders") {
+                    ProjectFolders.save(nil)
+                    folders = ProjectFolders.detected()
+                    isCustom = false
+                    rescan()
+                }
+                .disabled(!isCustom)
+                .help("Go back to the common code folders Stache found in your home folder, like ~/projects and ~/Developer.")
+            }
+        }
+        .padding(20)
+    }
+
+    private func addFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add"
+        panel.message = "Choose folders that hold your projects."
+        guard panel.runModal() == .OK else { return }
+        folders = ProjectFolders.unique(folders + panel.urls)
+        save()
+    }
+
+    private func save() {
+        ProjectFolders.save(folders)
+        isCustom = true
+        rescan()
+    }
+
+    private func rescan() {
+        appModel.model(for: "projects")?.scan()
+    }
+}
