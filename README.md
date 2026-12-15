@@ -1,4 +1,5 @@
 <div align="center">
+  <img src="docs/app-icon.png" alt="Stache app icon" width="128">
   <h1>Stache</h1>
   <p>A native Mac app that clears the caches and build leftovers developer tools pile up: Xcode, Homebrew, AI agents like Claude Code and T3 Code, and more. It's free, open source, and clear about what it deletes.</p>
 </div>

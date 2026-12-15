@@ -2,8 +2,8 @@
 """Draw Stache's app icon: a cyclops with its eye cut off at the top, a
 nose, and a mustache below it.
 
-Writes docs/app-icon.svg, then renders every size the AppIcon set needs
-with rsvg-convert (brew install librsvg).
+Writes docs/app-icon.svg, then renders every size the AppIcon set needs,
+plus docs/app-icon.png for the README, with rsvg-convert (brew install librsvg).
 
     python3 scripts/app-icon.py            # flipped brow: a horseshoe stache
     python3 scripts/app-icon.py handlebar  # brow as is: tips curl up
@@ -192,6 +192,12 @@ for pt in (16, 32, 128, 256, 512):
             check=True,
         )
         images.append({"filename": name, "idiom": "mac", "scale": f"{scale}x", "size": f"{pt}x{pt}"})
+
+# The README shows the 512px render.
+subprocess.run(
+    ["rsvg-convert", "-w", "512", "-h", "512", "-o", str(ROOT / "docs" / "app-icon.png"), str(SVG_OUT)],
+    check=True,
+)
 
 (ICONSET / "Contents.json").write_text(
     json.dumps({"images": images, "info": {"author": "xcode", "version": 1}}, indent=2) + "\n"
