@@ -22,12 +22,12 @@ ICONSET = ROOT / "Stache" / "Resources" / "Assets.xcassets" / "AppIcon.appiconse
 
 STYLE = sys.argv[1] if len(sys.argv) > 1 else "horseshoe"
 
-BG_TOP, BG_BOTTOM = "#366447", "#1b3527"
+BG_TOP, BG_BOTTOM = "#335a8c", "#172a45"
 SKIN = "#dfb08a"
 MOLE = "#7a4a30"
 NOSE = "#cd9670"
 BROW = ["#3d2316", "#6b4a35", "#977254"]  # front (darkest) to back
-IRIS, PUPIL = "#3fa75c", "#111827"
+IRIS, PUPIL = "#3b8fdb", "#111827"
 
 rng = random.Random(7)
 
