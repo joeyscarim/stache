@@ -62,7 +62,8 @@ private struct CommandLineToolMenuItem: View {
 
     var body: some View {
         switch model.status {
-        case .notInstalled, .linkedToOtherCopy:
+        // From a temporary location, installing explains that Stache has to be moved first.
+        case .notInstalled, .linkedToOtherCopy, .temporaryLocation:
             Button("Install Command Line Tool…") { Task { await model.install(fromMenu: true) } }
                 .disabled(model.isWorking)
         case .installed:

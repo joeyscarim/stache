@@ -104,7 +104,7 @@ enum OverviewCommand {
     static func printTrash(_ trash: DiskUsage?) {
         print("")
         guard let trash else {
-            print(Style.bold("Trash") + Style.dim("  Size unknown: give your terminal app Full Disk Access to see what's in it"))
+            print(Style.bold("Trash") + Style.dim("  Size unknown: give \(PermissionHolder.name) Full Disk Access to see what's in it"))
             return
         }
         if trash.allocated == 0 {

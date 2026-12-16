@@ -324,7 +324,7 @@ public struct MaintenanceCleaner: Cleaner {
     func findTrash() -> [Candidate] {
         let empty = CleanAction.command(executable: "/usr/bin/osascript",
                                         arguments: ["-e", "tell application \"Finder\" to empty trash"])
-        let finderNote = Badge("Uses Finder", help: "Finder empties the Trash. The first time, macOS asks whether Stache may control Finder.")
+        let finderNote = Badge("Uses Finder", help: "Finder empties the Trash. The first time, macOS asks whether \(PermissionHolder.name) may control Finder.")
         func item(_ subtitle: String, badges: [Badge] = []) -> CleanableItem {
             CleanableItem(id: trash.path, categoryID: Category.heldSpace, title: "Trash", subtitle: subtitle,
                           symbol: "trash", lastUsed: LocalFiles.modificationDate(trash), safety: .permanent,
@@ -338,7 +338,7 @@ public struct MaintenanceCleaner: Cleaner {
         } catch {
             // Without Full Disk Access, macOS hides what's in the Trash.
             guard LocalFiles.exists(trash) else { return [] }
-            return [Candidate(item("Give Stache Full Disk Access to see what's in it",
+            return [Candidate(item("Give \(PermissionHolder.name) Full Disk Access to see what's in it",
                                    badges: [Badge("Size unknown")]), measure: [])]
         }
     }

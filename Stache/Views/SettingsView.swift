@@ -305,6 +305,11 @@ private struct CommandLineSettings: View {
                 }
                 .disabled(model.isWorking)
             }
+        case .temporaryLocation:
+            Label("Stache is running from a disk image or a temporary folder. Drag it to the Applications folder and open it from there to install the command.",
+                  systemImage: "exclamationmark.circle.fill")
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
         case .otherFile:
             Label("Another command called stache is already at \(model.linkPath). Stache leaves it alone.",
                   systemImage: "info.circle")

@@ -255,10 +255,10 @@ public struct UninstallerCleaner: Cleaner {
         }
 
         if needsAppManagement {
-            notices.append("To remove apps, turn on Stache in System Settings › Privacy & Security › App Management.")
+            notices.append("To remove apps, turn on \(PermissionHolder.name) in System Settings › Privacy & Security › App Management.")
         }
         if skippedContainers {
-            notices.append("Apps' containers are left alone. Give Stache Full Disk Access to remove them too.")
+            notices.append("Apps' containers are left alone. Give \(PermissionHolder.name) Full Disk Access to remove them too.")
         }
         return ScanFindings(candidates, notices: notices)
     }

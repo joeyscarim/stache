@@ -26,6 +26,9 @@ public struct CommandLineTool: Sendable {
     public enum Status: Sendable, Equatable {
         /// This copy of the app has no command to install (like a build without it).
         case unavailable
+        /// The app is running from a disk image, or from the temporary copy macOS makes of an
+        /// app opened from Downloads. A link to it would break, so Stache has to be moved first.
+        case temporaryLocation
         case notInstalled
         /// The link points at this app's command.
         case installed
@@ -37,6 +40,12 @@ public struct CommandLineTool: Sendable {
 
     public func status() -> Status {
         guard FileManager.default.isExecutableFile(atPath: bundled.path) else { return .unavailable }
+        if Self.isTemporaryLocation(app) { return .temporaryLocation }
+        return linkStatus()
+    }
+
+    /// What's at `link`, wherever this copy of the app is running from.
+    private func linkStatus() -> Status {
         // Not following the link: what's at `link` itself.
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: link.path) else { return .notInstalled }
         guard attributes[.type] as? FileAttributeType == .typeSymbolicLink,
@@ -48,13 +57,29 @@ public struct CommandLineTool: Sendable {
         return target.path.hasSuffix(".app/Contents/Helpers/stache") ? .linkedToOtherCopy(target.path) : .otherFile
     }
 
+    /// The app the command is in: `Stache.app` for `Stache.app/Contents/Helpers/stache`.
+    public var app: URL {
+        bundled.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    /// True for an app on a disk image (or any read-only disk), or one macOS translocated: when an
+    /// app downloaded from the internet is opened where it is, macOS runs it from a random
+    /// read-only folder that goes away when the app quits.
+    public static func isTemporaryLocation(_ app: URL) -> Bool {
+        if app.path.contains("/AppTranslocation/") { return true }
+        return (try? app.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly == true
+    }
+
     public enum InstallError: LocalizedError {
+        case temporaryLocation
         case occupied(String)
         case unsafePath(String)
         case failed(String)
 
         public var errorDescription: String? {
             switch self {
+            case .temporaryLocation:
+                "Stache is running from a disk image or a temporary folder, so the command would stop working. Drag Stache to the Applications folder, open it from there, and try again."
             case .occupied(let path): "Another command is already installed at \(path). Stache leaves it alone."
             case .unsafePath(let path): "Stache can't install from \(path). Move Stache to the Applications folder and try again."
             case .failed(let message): message
@@ -67,6 +92,7 @@ public struct CommandLineTool: Sendable {
         switch status() {
         case .installed: return
         case .unavailable: throw InstallError.failed("This copy of Stache doesn't include the command.")
+        case .temporaryLocation: throw InstallError.temporaryLocation
         case .otherFile: throw InstallError.occupied(link.path)
         case .notInstalled, .linkedToOtherCopy: break
         }
@@ -89,10 +115,11 @@ public struct CommandLineTool: Sendable {
     }
 
     /// Removes the link, if it points at a copy of Stache.
+    /// Works from a temporary location too, so a link can always be taken away.
     public func uninstall() async throws {
-        switch status() {
+        switch linkStatus() {
         case .installed, .linkedToOtherCopy: break
-        case .notInstalled, .unavailable: return
+        case .notInstalled, .unavailable, .temporaryLocation: return
         case .otherFile: throw InstallError.occupied(link.path)
         }
         if FileManager.default.isWritableFile(atPath: link.deletingLastPathComponent().path) {
