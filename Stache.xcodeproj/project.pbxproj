@@ -8,12 +8,39 @@
 
 /* Begin PBXBuildFile section */
 		976E5ADE1208E83754291656 /* StacheKit in Frameworks */ = {isa = PBXBuildFile; productRef = 550A3099458BC1C02F1406B6 /* StacheKit */; };
+		A1C1D0000000000000000006 /* StacheKit in Frameworks */ = {isa = PBXBuildFile; productRef = A1C1D0000000000000000007 /* StacheKit */; };
+		A1C1D000000000000000000C /* stache in Embed Command Line Tool */ = {isa = PBXBuildFile; fileRef = A1C1D0000000000000000002 /* stache */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A1C1D000000000000000000E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 58262B68BDEBABC4288BCBB7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1C1D0000000000000000001;
+			remoteInfo = StacheCLI;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A1C1D000000000000000000B /* Embed Command Line Tool */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Helpers;
+			dstSubfolderSpec = 1;
+			files = (
+				A1C1D000000000000000000C /* stache in Embed Command Line Tool */,
+			);
+			name = "Embed Command Line Tool";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		31DC6C469676987907BCA684 /* Project.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Project.xcconfig; sourceTree = "<group>"; };
 		4D4EB42C51D2E6EBB13E8222 /* StacheKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = StacheKit; path = StacheKit; sourceTree = SOURCE_ROOT; };
 		FDE42B1A6F4F5823A85B963F /* Stache.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Stache.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1C1D0000000000000000002 /* stache */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = stache; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -24,6 +51,15 @@
 			explicitFolders = (
 			);
 			path = Stache;
+			sourceTree = "<group>";
+		};
+		A1C1D0000000000000000003 /* StacheKit/Sources/stache */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = StacheKit/Sources/stache;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -37,6 +73,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1C1D0000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1C1D0000000000000000006 /* StacheKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -44,6 +88,7 @@
 			isa = PBXGroup;
 			children = (
 				FDE42B1A6F4F5823A85B963F /* Stache.app */,
+				A1C1D0000000000000000002 /* stache */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -54,6 +99,7 @@
 				CB299C47AC487367B32A25DF /* Config */,
 				7A0D093191BBB6797B0FEE35 /* Packages */,
 				8FE9DF3D96115E4656E99BF0 /* Stache */,
+				A1C1D0000000000000000003 /* StacheKit/Sources/stache */,
 				4A27DC81AF8DEC31B817C56D /* Products */,
 			);
 			sourceTree = "<group>";
@@ -84,10 +130,12 @@
 				BA120D1CD0FC4A7AF6D02905 /* Sources */,
 				44E402E9A133328E6D06612B /* Resources */,
 				E99B8AECD05BE3811AF83666 /* Frameworks */,
+				A1C1D000000000000000000B /* Embed Command Line Tool */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A1C1D000000000000000000D /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				8FE9DF3D96115E4656E99BF0 /* Stache */,
@@ -100,6 +148,28 @@
 			productReference = FDE42B1A6F4F5823A85B963F /* Stache.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A1C1D0000000000000000001 /* StacheCLI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1C1D0000000000000000008 /* Build configuration list for PBXNativeTarget "StacheCLI" */;
+			buildPhases = (
+				A1C1D0000000000000000004 /* Sources */,
+				A1C1D0000000000000000005 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A1C1D0000000000000000003 /* StacheKit/Sources/stache */,
+			);
+			name = StacheCLI;
+			packageProductDependencies = (
+				A1C1D0000000000000000007 /* StacheKit */,
+			);
+			productName = stache;
+			productReference = A1C1D0000000000000000002 /* stache */;
+			productType = "com.apple.product-type.tool";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -110,6 +180,9 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					F4CFAD35C8FB006DC2BC7034 = {
+						ProvisioningStyle = Automatic;
+					};
+					A1C1D0000000000000000001 = {
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -132,6 +205,7 @@
 			projectRoot = "";
 			targets = (
 				F4CFAD35C8FB006DC2BC7034 /* Stache */,
+				A1C1D0000000000000000001 /* StacheCLI */,
 			);
 		};
 /* End PBXProject section */
@@ -154,7 +228,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1C1D0000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A1C1D000000000000000000D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1C1D0000000000000000001 /* StacheCLI */;
+			targetProxy = A1C1D000000000000000000E /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		1FA8D720C2139E359C685C73 /* Debug */ = {
@@ -348,6 +437,48 @@
 			};
 			name = Release;
 		};
+		A1C1D0000000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Joey Scarim. MIT License.";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.joeyscarim.stache.cli;
+				PRODUCT_MODULE_NAME = StacheCLI;
+				PRODUCT_NAME = stache;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		A1C1D000000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Joey Scarim. MIT License.";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.joeyscarim.stache.cli;
+				PRODUCT_MODULE_NAME = StacheCLI;
+				PRODUCT_NAME = stache;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -369,6 +500,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		A1C1D0000000000000000008 /* Build configuration list for PBXNativeTarget "StacheCLI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1C1D0000000000000000009 /* Debug */,
+				A1C1D000000000000000000A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -380,6 +520,10 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		550A3099458BC1C02F1406B6 /* StacheKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StacheKit;
+		};
+		A1C1D0000000000000000007 /* StacheKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = StacheKit;
 		};

@@ -173,7 +173,7 @@ make run
 
 ### Command line
 
-The same scanners power the `stache` command:
+The same scanners power the `stache` command. It ships inside the app: choose **Stache › Install Command Line Tool…** (or Settings › Command Line) to link it into `/usr/local/bin`, so it updates with the app. To build it on its own:
 
 ```sh
 make cli

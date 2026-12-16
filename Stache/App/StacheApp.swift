@@ -1,20 +1,26 @@
+import AppKit
 import StacheKit
 import SwiftUI
 
 @main
 struct StacheApp: App {
     @State private var model = AppModel()
+    #if DEBUG
+    @Environment(\.openSettings) private var openSettings
+    #endif
 
     var body: some Scene {
         Window("Stache", id: "main") {
             ContentView(model: model)
                 .frame(minWidth: 760, minHeight: 480)
                 .themed()
+                .commandLineToolAlerts(model.commandLineTool)
                 #if DEBUG
                 .onAppear {
                     if let page = ProcessInfo.processInfo.environment["STACHE_SNAPSHOT_PAGE"] {
                         model.selectedPage = model.page(page)
                     }
+                    if ProcessInfo.processInfo.environment["STACHE_SNAPSHOT_SETTINGS"] != nil { openSettings() }
                     DebugSnapshot.scheduleIfRequested()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .debugSelect)) { note in
@@ -37,6 +43,9 @@ struct StacheApp: App {
         .defaultSize(width: 1040, height: 700)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .appSettings) {
+                CommandLineToolMenuItem(model: model.commandLineTool)
+            }
         }
 
         Settings {
@@ -44,6 +53,48 @@ struct StacheApp: App {
                 .environment(model)
                 .themed()
         }
+    }
+}
+
+/// "Install Command Line Tool…" in the Stache menu, or "Uninstall" once it's installed.
+private struct CommandLineToolMenuItem: View {
+    let model: CommandLineToolModel
+
+    var body: some View {
+        switch model.status {
+        case .notInstalled, .linkedToOtherCopy:
+            Button("Install Command Line Tool…") { Task { await model.install(fromMenu: true) } }
+                .disabled(model.isWorking)
+        case .installed:
+            Button("Uninstall Command Line Tool") { Task { await model.uninstall(fromMenu: true) } }
+                .disabled(model.isWorking)
+        case .otherFile, .unavailable:
+            EmptyView()
+        }
+    }
+}
+
+private extension View {
+    /// Says how to use the command after it's installed from the menu, and shows errors.
+    func commandLineToolAlerts(_ model: CommandLineToolModel) -> some View {
+        @Bindable var model = model
+        return self
+            .alert("The stache command is installed", isPresented: $model.showsInstalledAlert) {
+                Button("OK") {}
+            } message: {
+                Text("Open a new Terminal window and run “stache help” to see what it can do, or “stache overview” to start.")
+            }
+            .alert("Couldn't change the stache command", isPresented: Binding(
+                get: { model.menuErrorMessage != nil },
+                set: { if !$0 { model.menuErrorMessage = nil } })
+            ) {
+                Button("OK") {}
+            } message: {
+                Text(model.menuErrorMessage ?? "")
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                model.refresh()
+            }
     }
 }
 

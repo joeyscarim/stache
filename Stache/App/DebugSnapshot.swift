@@ -16,7 +16,11 @@ enum DebugSnapshot {
                 NotificationCenter.default.post(name: .debugSelect, object: selector)
                 try? await Task.sleep(for: .seconds(1))
             }
-            guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) else { exit(1) }
+            // The Settings window when STACHE_SNAPSHOT_SETTINGS opened it, else the main window.
+            let wantsSettings = environment["STACHE_SNAPSHOT_SETTINGS"] != nil
+            guard let window = NSApp.windows.first(where: {
+                $0.isVisible && $0.contentView != nil && (!wantsSettings || $0.identifier?.rawValue.contains("Settings") == true)
+            }) ?? NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) else { exit(1) }
             // STACHE_SNAPSHOT_HEIGHT=2000 makes the window taller first, to see the bottom of long pages.
             if let height = environment["STACHE_SNAPSHOT_HEIGHT"].flatMap(Double.init) {
                 var frame = window.frame

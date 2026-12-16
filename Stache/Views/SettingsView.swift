@@ -3,16 +3,26 @@ import StacheKit
 import SwiftUI
 
 struct SettingsView: View {
+    #if DEBUG
+    // STACHE_SNAPSHOT_SETTINGS=command-line opens Settings on that tab, for snapshots.
+    @State private var tab = ProcessInfo.processInfo.environment["STACHE_SNAPSHOT_SETTINGS"] ?? "general"
+    #else
+    @State private var tab = "general"
+    #endif
+
     var body: some View {
-        TabView {
-            Tab("General", systemImage: "gearshape") {
+        TabView(selection: $tab) {
+            Tab("General", systemImage: "gearshape", value: "general") {
                 GeneralSettings()
             }
-            Tab("Appearance", systemImage: "paintpalette") {
+            Tab("Appearance", systemImage: "paintpalette", value: "appearance") {
                 AppearanceSettings()
             }
-            Tab("Projects", systemImage: "folder.badge.gearshape") {
+            Tab("Projects", systemImage: "folder.badge.gearshape", value: "projects") {
                 ProjectFolderSettings()
+            }
+            Tab("Command Line", systemImage: "terminal", value: "command-line") {
+                CommandLineSettings()
             }
         }
         .frame(width: 500)
@@ -211,4 +221,105 @@ private struct ProjectFolderSettings: View {
     private func rescan() {
         appModel.model(for: "projects")?.scan()
     }
+}
+
+/// Installs the `stache` command, so Stache's pages can be used from Terminal.
+private struct CommandLineSettings: View {
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        let model = appModel.commandLineTool
+        VStack(alignment: .leading, spacing: 14) {
+            Text("The stache command shows the Overview, lists what any page finds, and runs Maintenance, from Terminal.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Self.examples, id: \.command) { example in
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        Text(example.command)
+                            .font(.callout.monospaced())
+                            .frame(width: 230, alignment: .leading)
+                        Text(example.summary)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .textSelection(.enabled)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
+
+            Divider()
+
+            status(model)
+
+            if let error = model.errorMessage {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .onAppear { model.refresh() }
+    }
+
+    @ViewBuilder
+    private func status(_ model: CommandLineToolModel) -> some View {
+        switch model.status {
+        case .installed:
+            HStack {
+                Label("Installed at \(model.linkPath)", systemImage: "checkmark.circle.fill")
+                    .symbolRenderingMode(.multicolor)
+                Spacer()
+                Button("Uninstall") { Task { await model.uninstall() } }
+                    .disabled(model.isWorking)
+            }
+        case .notInstalled:
+            HStack(alignment: .firstTextBaseline) {
+                Text("Adds a link to \(model.linkPath), so it updates with the app. macOS may ask for your password.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button("Install") { Task { await model.install() } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.isWorking)
+            }
+        case .linkedToOtherCopy(let path):
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Installed from another copy of Stache", systemImage: "exclamationmark.circle.fill")
+                    .foregroundStyle(.orange)
+                Text(path)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                HStack {
+                    Spacer()
+                    Button("Uninstall") { Task { await model.uninstall() } }
+                    Button("Use This Copy") { Task { await model.install() } }
+                        .buttonStyle(.borderedProminent)
+                }
+                .disabled(model.isWorking)
+            }
+        case .otherFile:
+            Label("Another command called stache is already at \(model.linkPath). Stache leaves it alone.",
+                  systemImage: "info.circle")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        case .unavailable:
+            Label("This copy of Stache doesn't include the command. Build it with make cli.", systemImage: "info.circle")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private static let examples: [(command: String, summary: String)] = [
+        ("stache overview", "Disk space and what's cleanable"),
+        ("stache xcode", "List what a page finds"),
+        ("stache maintenance run", "Clean caches and logs"),
+        ("stache help", "Everything else"),
+    ]
 }

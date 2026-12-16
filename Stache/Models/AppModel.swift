@@ -39,6 +39,7 @@ final class AppModel {
 
     let cleaners: [CleanerModel]
     let appleIntelligence = AppleIntelligenceModel()
+    let commandLineTool = CommandLineToolModel()
     var selectedPage: Page? = .overview
 
     // MARK: Storage
