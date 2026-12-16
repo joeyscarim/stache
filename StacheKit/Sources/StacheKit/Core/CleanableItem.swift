@@ -140,3 +140,62 @@ public struct CleanCategory: Identifiable, Sendable, Hashable {
         self.countsAsCleanable = countsAsCleanable
     }
 }
+
+// MARK: Reviewing before removal
+
+extension CleanableItem {
+    /// The files this item removes, or none if a tool removes it.
+    public var files: [URL] {
+        if case .files(let urls) = action { return urls }
+        return []
+    }
+
+    /// Splits a file item when some of its files are kept: the part to remove, and the part
+    /// that stays listed. `sizes` holds the measured size of individual files; the kept part's
+    /// size is what's known of them, and the removed part gets the rest of the item's size.
+    /// `removed` is nil when every file is kept, `kept` when none are.
+    public func splitting(keeping kept: Set<URL>, sizes: [URL: DiskUsage]) -> (removed: CleanableItem?, kept: CleanableItem?) {
+        let urls = files
+        let keep = urls.filter(kept.contains)
+        guard !keep.isEmpty else { return (self, nil) }
+        let remove = urls.filter { !kept.contains($0) }
+
+        let keptUsage = keep.reduce(DiskUsage.zero) { $0 + (sizes[$1] ?? .zero) }
+        var keptItem = self
+        keptItem.action = .files(keep)
+        keptItem.usage = keptUsage
+        guard !remove.isEmpty else { return (nil, keptItem) }
+
+        var removedItem = self
+        removedItem.action = .files(remove)
+        removedItem.usage = DiskUsage(
+            allocated: max(0, usage.allocated - keptUsage.allocated),
+            reclaimable: max(0, usage.reclaimable - keptUsage.reclaimable),
+            fileCount: max(0, usage.fileCount - keptUsage.fileCount))
+        return (removedItem, keptItem)
+    }
+}
+
+extension CleanAction {
+    /// What runs, written the way you'd type it in Terminal: `xcrun simctl delete …`.
+    /// Commands run as an administrator through `osascript` show the command itself.
+    /// Nil for files.
+    public var commandLine: String? {
+        guard case .command(let executable, let arguments) = self else { return nil }
+        if executable == "/usr/bin/osascript", arguments.count == 2, arguments[0] == "-e" {
+            let script = arguments[1]
+            if let match = script.firstMatch(of: /^do shell script "(.*)" with prompt ".*" with administrator privileges$/) {
+                return String(match.1) + "   (as administrator)"
+            }
+            if script == "tell application \"Finder\" to empty trash" { return "Finder › Empty Trash" }
+        }
+        return ([executable] + arguments).map(Self.quoted).joined(separator: " ")
+    }
+
+    /// Single-quotes an argument when the shell would split or expand it.
+    static func quoted(_ argument: String) -> String {
+        guard argument.isEmpty || argument.contains(where: { !($0.isLetter || $0.isNumber || "-_./:=@,+%".contains($0)) })
+        else { return argument }
+        return "'" + argument.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+}

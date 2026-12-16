@@ -25,7 +25,9 @@ enum DebugSnapshot {
                 window.setFrame(frame, display: true)
                 try? await Task.sleep(for: .seconds(1))
             }
-            guard let view = window.contentView?.superview ?? window.contentView,
+            // A sheet is its own window: picture it instead when one is open.
+            let shown = window.attachedSheet ?? window
+            guard let view = shown.contentView?.superview ?? shown.contentView,
                   let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
             view.cacheDisplay(in: view.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))

@@ -39,16 +39,25 @@ struct CleanerView: View {
             .safeAreaBar(edge: .bottom) {
                 CleanBar(model: model, removalMode: removalMode) { isConfirming = true }
             }
-            .alert(confirmTitle, isPresented: $isConfirming) {
+            .sheet(isPresented: $isConfirming) {
                 // Running tasks removes nothing, so it isn't styled as destructive.
-                Button(model.cleanButtonTitle(mode: removalMode), role: model.selectedRemovals.isEmpty ? nil : .destructive) {
-                    Task { await model.cleanSelected(mode: removalMode) }
+                // Largest first, then tasks.
+                ReviewSheet(items: model.selectedRemovals.sorted { $0.usage.allocated > $1.usage.allocated } + model.selectedTasks,
+                            title: confirmTitle, message: confirmMessage,
+                            confirmTitle: model.cleanButtonTitle(mode: removalMode),
+                            isDestructive: !model.selectedRemovals.isEmpty) { keeping, sizes in
+                    Task { await model.cleanSelected(mode: removalMode, keeping: keeping, sizes: sizes) }
                 }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(confirmMessage)
             }
             .task { model.scanIfNeeded() }
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: .debugSelect)) { note in
+                // "review" opens the review sheet, after the other actions select things.
+                if (note.object as? String ?? "").split(separator: ",").contains("review") {
+                    Task { isConfirming = true }
+                }
+            }
+            #endif
     }
 
     @ViewBuilder

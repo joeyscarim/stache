@@ -23,6 +23,9 @@ struct StacheApp: App {
                     let actions = (note.object as? String ?? "").split(separator: ",")
                     if actions.contains("all") { page.selectAll() }
                     if actions.contains("older") { page.selectOlderVersions() }
+                    if actions.contains("first"), let item = page.sections.first?.items.first(where: \.isSelectable) {
+                        page.toggle(item)
+                    }
                     if actions.contains("expand") {
                         for section in page.sections where !page.isExpanded(section.category) {
                             page.toggleExpanded(section.category)

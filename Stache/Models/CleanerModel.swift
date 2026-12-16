@@ -217,8 +217,23 @@ final class CleanerModel: Identifiable {
         }
     }
 
-    func cleanSelected(mode: RemovalMode) async {
-        let targets = selectedItems
+    /// Cleans the selected items.
+    /// - Parameters:
+    ///   - keeping: Files unticked in the review sheet, by item ID. They aren't removed,
+    ///     and stay listed as a smaller item.
+    ///   - sizes: Measured sizes of individual files, to split an item's size.
+    func cleanSelected(mode: RemovalMode, keeping: [String: Set<URL>] = [:], sizes: [URL: DiskUsage] = [:]) async {
+        var targets: [CleanableItem] = []
+        var remainders: [String: CleanableItem] = [:]
+        for item in selectedItems {
+            guard let kept = keeping[item.id], !kept.isEmpty else {
+                targets.append(item)
+                continue
+            }
+            let split = item.splitting(keeping: kept, sizes: sizes)
+            if let removed = split.removed { targets.append(removed) }
+            if let rest = split.kept { remainders[item.id] = rest }
+        }
         guard !targets.isEmpty, !isCleaning else { return }
         isCleaning = true
         lastResult = nil
@@ -227,8 +242,11 @@ final class CleanerModel: Identifiable {
         let remover = Remover(allowedRoots: cleaner.allowedRoots, mode: mode)
         let result = await remover.clean(targets)
         let removed = Set(result.removed.map(\.id))
-        // Tasks stay listed, ready to run again.
-        items.removeAll { removed.contains($0.id) && !$0.isTask }
+        // Tasks stay listed, ready to run again, and so do files that were kept.
+        items = items.compactMap { item in
+            guard removed.contains(item.id), !item.isTask else { return item }
+            return remainders[item.id]
+        }
         selection.subtract(removed)
         lastResult = result
         listGeneration += 1

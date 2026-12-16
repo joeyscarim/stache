@@ -12,6 +12,7 @@
 - ⚡ Fast scans: folders are measured with `getattrlistbulk` on several threads, with a live running total per category
 - 🧮 Honest sizes: shows what removing something actually frees, after APFS clones and hard links
 - 🛟 Safe by default: moves files to the Trash, only touches the folders each page owns, and labels what can't be recovered
+- 🔍 Review before removing: every clean opens a list of the exact files each item removes, or the command it runs, with sizes. Untick a file to keep it, like an app's settings when uninstalling it
 - 🧓 **Select → Older Versions, Keep Newest** on any page picks every version that has a newer one installed: device support, SDK packages, Gradle, Homebrew kegs, pnpm stores, Playwright and Cypress
 - 🎨 Nine color themes (the same set as unibrow) plus System, Light or Dark mode, in **Settings → Appearance**
 - 🖥️ Native SwiftUI for macOS 26, with no Electron and no background services
