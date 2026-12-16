@@ -192,6 +192,12 @@ extension CleanAction {
         return ([executable] + arguments).map(Self.quoted).joined(separator: " ")
     }
 
+    /// True for commands macOS runs as root after asking for an administrator password.
+    public var needsAdministrator: Bool {
+        guard case .command(let executable, let arguments) = self, executable == "/usr/bin/osascript" else { return false }
+        return arguments.last?.hasSuffix("with administrator privileges") == true
+    }
+
     /// Single-quotes an argument when the shell would split or expand it.
     static func quoted(_ argument: String) -> String {
         guard argument.isEmpty || argument.contains(where: { !($0.isLetter || $0.isNumber || "-_./:=@,+%".contains($0)) })

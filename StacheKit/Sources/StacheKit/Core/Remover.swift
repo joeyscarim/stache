@@ -21,6 +21,10 @@ public struct CleanResult: Sendable {
     public var failures: [Failure] = []
     public var mode: RemovalMode
 
+    public init(mode: RemovalMode) {
+        self.mode = mode
+    }
+
     public struct Failure: Sendable, Identifiable {
         public var id: String { item.id }
         public var item: CleanableItem

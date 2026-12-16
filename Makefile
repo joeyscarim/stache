@@ -15,7 +15,7 @@ test: ## Run StacheKit's tests
 cli: ## Build the stache command-line tool into build/stache
 	@cd StacheKit && swift build -c release --product stache
 	@mkdir -p build && cp StacheKit/.build/release/stache build/stache
-	@echo "Built build/stache. Try: build/stache xcode"
+	@echo "Built build/stache. Try: build/stache help"
 
 release: ## Build a signed, notarized DMG for GitHub Releases
 	@scripts/release.sh

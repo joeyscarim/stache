@@ -44,5 +44,9 @@ import Testing
         #expect(admin.commandLine == "/bin/rm -rf -- '/private/var/log/a.0.gz'   (as administrator)")
         let finder = CleanAction.command(executable: "/usr/bin/osascript", arguments: ["-e", "tell application \"Finder\" to empty trash"])
         #expect(finder.commandLine == "Finder › Empty Trash")
+
+        #expect(admin.needsAdministrator)
+        #expect(!finder.needsAdministrator)
+        #expect(!CleanAction.files([a]).needsAdministrator)
     }
 }

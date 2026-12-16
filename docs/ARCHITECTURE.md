@@ -9,6 +9,7 @@ How the Stache codebase is organized, and the few ideas that hold it together.
 - **SwiftUI app for macOS 26**, in the Swift 6 language mode with `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` for the app target.
 - **Not sandboxed, not on the Mac App Store.** A sandboxed app can't reach `~/Library/Developer`, `~/.gradle` and the other folders Stache cleans. It ships as a Developer ID-signed, notarized DMG on GitHub Releases instead (`scripts/release.sh`).
 - **All logic lives in `StacheKit`**, a local Swift package. The app is a thin layer of views and view models on top, and the `stache` CLI uses the same package.
+- **The CLI cleans through the same `Remover`** as the app, so `PathGuard` checks every path either way. Only `stache maintenance run` changes anything: it lists what it will do and asks first, skips items with a `disabledReason`, and leaves out commands that need an administrator password (`CleanAction.needsAdministrator`) unless given `--admin`. It reads the app's removal mode and cleaned total from the `com.joeyscarim.stache` defaults suite.
 - **File-system-synchronized groups:** new files under `Stache/` are picked up by the Xcode project automatically. The project was generated once with XcodeGen, but it's maintained by hand in Xcode now; there's no `project.yml`.
 
 ## Folders
@@ -22,7 +23,7 @@ StacheKit/
   Sources/StacheKit/
     Core/                Shared by every cleaner (see below)
     Cleaners/            One folder per cleaner: Xcode, Android, Homebrew, Projects, PackageCaches, AIAgents, Maintenance, Uninstaller
-  Sources/stache/        The command-line tool
+  Sources/stache/        The command-line tool: help, overview, scan, maintenance run
   Tests/StacheKitTests/  Swift Testing suites
 Config/                  xcconfig files; signing lives in git-ignored Signing.local.xcconfig
 scripts/                 release.sh and its ExportOptions.plist

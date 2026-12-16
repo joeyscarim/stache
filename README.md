@@ -168,18 +168,24 @@ make run
 |---|---|
 | `make run` | Build and open the app |
 | `make test` | Run StacheKit's tests |
-| `make cli` | Build the `stache` command-line tool |
+| `make cli` | Build the `stache` command-line tool into `build/stache` |
 | `make release` | Build a signed, notarized DMG (see `scripts/release.sh` for setup) |
 
 ### Command line
 
-The same scanners power a small read-only CLI:
+The same scanners power the `stache` command:
 
 ```sh
 make cli
-build/stache xcode      # or: android, homebrew, projects, package-caches, ai-agents, maintenance, uninstaller
-build/stache projects . # search this folder for build folders, like npkill
+build/stache help                         # commands, pages and examples
+build/stache overview                     # disk space, what every page found, and the Trash
+build/stache xcode                        # list one page: android, homebrew, projects, package-caches, ai-agents, maintenance, uninstaller
+build/stache projects .                   # search this folder for build folders, like npkill
+build/stache maintenance run --dry-run    # see what Maintenance would clean
+build/stache maintenance run              # clean app caches, browser caches, logs and crash reports
 ```
+
+Only `maintenance run` changes anything. It lists what it will remove and asks first (`--yes` skips that). It moves files to the Trash unless the app is set to delete them, or you pass `--delete`. `--only` and `--include` pick what to clean, including the Trash, Time Machine snapshots and upkeep tasks like `dns` or `launch-services`; anything that needs an administrator password also needs `--admin`. See `build/stache help maintenance`.
 
 ## How it's built
 

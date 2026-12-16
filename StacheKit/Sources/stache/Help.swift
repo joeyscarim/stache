@@ -1,0 +1,104 @@
+import StacheKit
+
+/// `stache help [command]`.
+enum Help {
+    static func run(_ arguments: [String]) -> Int32 {
+        switch arguments.first {
+        case nil: print(general)
+        case let page? where page != "maintenance" && Cleaners.all().contains(where: { $0.id == page }): print(scan)
+        case "overview"?: print(overview)
+        case "scan"?, "projects"?: print(scan)
+        case "maintenance"?: print(maintenance)
+        case let topic?:
+            printError("There's no help for “\(topic)”. Try `stache help`, `stache help maintenance` or `stache help scan`.")
+            return 64
+        }
+        return 0
+    }
+
+    static var general: String {
+        let pages = Cleaners.all().map { "  \(pad($0.id, 17))\($0.title)" }.joined(separator: "\n")
+        return """
+        \(Style.bold("stache")) finds developer and Mac clutter, and cleans it.
+
+        \(Style.bold("Usage"))
+          stache <command> [options]
+
+        \(Style.bold("Commands"))
+          overview          Disk space, what every page found, and the Trash
+          scan <page>       List what one page finds. Changes nothing
+          maintenance run   Clean caches, logs and crash reports, and run upkeep tasks
+          help [command]    Show this, or more about one command
+
+        \(Style.bold("Pages"))
+        \(pages)
+
+        \(Style.bold("Examples"))
+          stache overview
+          stache xcode                      Same as stache scan xcode
+          stache projects ~/code            Look for build folders in ~/code, like npkill
+          stache maintenance run --dry-run  See what Maintenance would clean
+          stache maintenance run --only dns --admin
+
+        Only `maintenance run` changes anything, and it asks first.
+        Run `stache help maintenance` for what it cleans and its options.
+        """
+    }
+
+    static let overview = """
+    \(Style.bold("Usage")): stache overview
+
+    Shows how full your disk is, how much each page found to clean, and the Trash,
+    like the Overview page in the app. Scans every page, which takes a few seconds.
+    Changes nothing.
+    """
+
+    static let scan = """
+    \(Style.bold("Usage")): stache scan <page> [folder…]
+           stache <page> [folder…]
+
+    Lists everything one page finds, grouped the way the app shows it. Changes nothing.
+    The projects page takes folders to search instead of the ones saved in the app:
+
+      stache projects .
+    """
+
+    static var maintenance: String {
+        let things = MaintenanceCommand.choices.filter { !$0.isTask }.map(describe).joined(separator: "\n")
+        let tasks = MaintenanceCommand.choices.filter(\.isTask).map(describe).joined(separator: "\n")
+        return """
+        \(Style.bold("Usage")): stache maintenance run [options]
+               stache maintenance           List what the page finds
+
+        Cleans what the Maintenance page lists. Shows everything it will remove or run,
+        and asks before changing anything.
+
+        \(Style.bold("What to clean")) \(Style.dim("(* by default)"))
+        \(things)
+
+        \(Style.bold("Upkeep tasks")) \(Style.dim("(only when you name them)"))
+        \(tasks)
+
+        \(Style.bold("Options"))
+          --only <list>      Only these, like --only browsers,logs or --only dns
+          --include <list>   Add to the defaults, like --include system-caches,trash
+          --admin            Include what needs an administrator password, like old system
+                             logs, snapshots, dns and spotlight. macOS asks for it
+          -n, --dry-run      Show what would happen, and stop
+          -y, --yes          Don't ask first
+          --trash            Move files to the Trash (the default, unless the app is set to delete)
+          --delete           Delete files right away
+
+        \(Style.bold("Examples"))
+          stache maintenance run
+          stache maintenance run --only browsers --delete
+          stache maintenance run --include trash,launch-services --yes
+          stache maintenance run --only dns,spotlight --admin
+        """
+    }
+
+    private static func describe(_ choice: MaintenanceCommand.Choice) -> String {
+        let marker = MaintenanceCommand.defaultChoices.contains(choice.name) ? "*" : " "
+        return " \(marker)" + pad(choice.name, 17) + choice.summary
+    }
+}
