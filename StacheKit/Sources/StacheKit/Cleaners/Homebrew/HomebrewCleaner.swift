@@ -37,6 +37,7 @@ public struct HomebrewCleaner: Cleaner {
     }
 
     public var allowedRoots: [URL] { [brew.cache] }
+    public var claimedPaths: [URL] { [brew.cache] }
 
     public func scan() -> AsyncStream<ScanEvent> {
         guard let executable = brew.executable else {
@@ -139,7 +140,7 @@ public struct HomebrewCleaner: Cleaner {
             title: "Old \(formula.name) versions",
             subtitle: old.map(\.lastPathComponent).joined(separator: ", ") + (keep.map { " (keeping \($0))" } ?? ""),
             symbol: "clock.arrow.circlepath", safety: .redownloads, badges: [Badge("Old version", tone: .good)],
-            action: Brew.command(executable, ["cleanup", formula.name])),
+            action: Brew.command(executable, ["cleanup", formula.name]), isOlderVersion: true),
             measure: old)
     }
 

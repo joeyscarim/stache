@@ -8,7 +8,7 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $model.selectedPage) {
-                Label("Overview", systemImage: "chart.bar.horizontal.page")
+                SidebarLabel(title: "Overview", symbol: "chart.bar.horizontal.page")
                     .badge(model.totalReclaimable > 0 ? Text(model.totalReclaimable.bytesText) : nil)
                     .tag(Page.overview)
                 ForEach(model.groups) { group in
@@ -18,6 +18,10 @@ struct ContentView: View {
                                 .tag(page)
                         }
                     }
+                }
+                Section("Stache") {
+                    SidebarLabel(title: "Roadmap", symbol: "map")
+                        .tag(Page.roadmap)
                 }
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 220)
@@ -35,6 +39,10 @@ struct ContentView: View {
                 }
             case .planned(let page):
                 PlannedView(page: page)
+            case .appleIntelligence:
+                AppleIntelligenceView(model: model.appleIntelligence)
+            case .roadmap:
+                RoadmapView()
             case nil:
                 ContentUnavailableView("Pick a page", systemImage: "sidebar.left")
             }
@@ -63,13 +71,14 @@ private struct SidebarRow: View {
         switch page {
         case .cleaner(let id):
             if let cleaner = model.model(for: id) {
-                Label(cleaner.cleaner.title, systemImage: cleaner.cleaner.symbol)
+                SidebarLabel(title: cleaner.cleaner.title, symbol: cleaner.cleaner.symbol)
                     .badge(badge(for: cleaner))
             }
         case .planned(let planned):
-            Label(planned.title, systemImage: planned.symbol)
-                .foregroundStyle(.secondary)
-        case .overview:
+            SidebarLabel(title: planned.title, symbol: planned.symbol, isPlanned: true)
+        case .appleIntelligence:
+            SidebarLabel(title: "Apple Intelligence", symbol: "apple.intelligence")
+        case .overview, .roadmap:
             EmptyView()
         }
     }
@@ -77,6 +86,26 @@ private struct SidebarRow: View {
     private func badge(for cleaner: CleanerModel) -> Text? {
         guard cleaner.hasScanned, cleaner.totalReclaimable > 0 else { return nil }
         return Text(cleaner.totalReclaimable.bytesText)
+    }
+}
+
+/// A sidebar row's title and icon. Sidebars color their icons with the system accent color
+/// and ignore `.tint`, so the icon gets the theme's accent here.
+private struct SidebarLabel: View {
+    let title: String
+    let symbol: String
+    var isPlanned = false
+    @Environment(\.appTheme) private var theme
+
+    var body: some View {
+        Label {
+            Text(title)
+                .foregroundStyle(isPlanned ? .secondary : .primary)
+        } icon: {
+            Image(systemName: symbol)
+                .foregroundStyle(theme.accent)
+                .opacity(isPlanned ? 0.6 : 1)
+        }
     }
 }
 

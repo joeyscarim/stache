@@ -2,17 +2,21 @@ import Foundation
 import Observation
 import StacheKit
 
-/// A page in the sidebar: the storage overview, a working cleaner, or one that's planned.
+/// A page in the sidebar: the storage overview, a working cleaner, one that's planned, or the roadmap.
 enum Page: Hashable, Identifiable {
     case overview
     case cleaner(String)
     case planned(PlannedPage)
+    case appleIntelligence
+    case roadmap
 
     var id: String {
         switch self {
         case .overview: "overview"
         case .cleaner(let id): id
         case .planned(let page): page.id
+        case .appleIntelligence: "apple-intelligence"
+        case .roadmap: "roadmap"
         }
     }
 }
@@ -34,6 +38,7 @@ final class AppModel {
     }
 
     let cleaners: [CleanerModel]
+    let appleIntelligence = AppleIntelligenceModel()
     var selectedPage: Page? = .overview
 
     // MARK: Storage
@@ -91,22 +96,14 @@ final class AppModel {
     }
 
     static let planned: [PlannedPage] = [
-        PlannedPage(id: "android", title: "Android Studio", symbol: "candybarphone",
-                    summary: "Gradle caches, emulators, SDK system images, and leftovers from old Android Studio versions."),
-        PlannedPage(id: "package-caches", title: "Package Caches", symbol: "shippingbox",
-                    summary: "npm, pnpm, Yarn, Bun, pip, uv, Cargo, Go and Docker caches."),
-        PlannedPage(id: "maintenance", title: "Maintenance", symbol: "wrench.and.screwdriver",
-                    summary: "Pick a set of safe cleanups from every page and run them in one go, plus macOS upkeep like rebuilding Launch Services and the Spotlight index."),
         PlannedPage(id: "sparkle", title: "Sparkle Updates", symbol: "sparkles",
                     summary: "Update downloads that apps using Sparkle leave behind."),
-        PlannedPage(id: "uninstaller", title: "Uninstaller", symbol: "xmark.bin",
-                    summary: "Remove an app along with its preferences, caches and support files, and find leftovers from apps you've already deleted."),
     ]
 
     /// Sidebar order. Cleaners and planned pages are placed by ID.
     private static let layout: [(title: String, ids: [String])] = [
         ("Developer", ["xcode", "android", "homebrew", "projects", "package-caches"]),
-        ("AI", ["ai-agents"]),
+        ("AI", ["apple-intelligence", "ai-agents"]),
         ("Mac", ["maintenance", "sparkle", "uninstaller"]),
     ]
 
@@ -124,7 +121,11 @@ final class AppModel {
         }
     }
 
-    private func page(_ id: String) -> Page? {
+    /// The page with this ID, like "xcode", "roadmap" or "overview".
+    func page(_ id: String) -> Page? {
+        if id == Page.overview.id { return .overview }
+        if id == Page.roadmap.id { return .roadmap }
+        if id == Page.appleIntelligence.id { return .appleIntelligence }
         if model(for: id) != nil { return .cleaner(id) }
         return Self.planned.first { $0.id == id }.map(Page.planned)
     }

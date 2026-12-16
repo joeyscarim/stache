@@ -16,8 +16,16 @@ enum DebugSnapshot {
                 NotificationCenter.default.post(name: .debugSelect, object: selector)
                 try? await Task.sleep(for: .seconds(1))
             }
-            guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
-                  let view = window.contentView?.superview ?? window.contentView,
+            guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) else { exit(1) }
+            // STACHE_SNAPSHOT_HEIGHT=2000 makes the window taller first, to see the bottom of long pages.
+            if let height = environment["STACHE_SNAPSHOT_HEIGHT"].flatMap(Double.init) {
+                var frame = window.frame
+                frame.origin.y -= height - frame.height
+                frame.size.height = height
+                window.setFrame(frame, display: true)
+                try? await Task.sleep(for: .seconds(1))
+            }
+            guard let view = window.contentView?.superview ?? window.contentView,
                   let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
             view.cacheDisplay(in: view.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))

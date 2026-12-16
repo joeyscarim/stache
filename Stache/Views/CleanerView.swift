@@ -40,7 +40,8 @@ struct CleanerView: View {
                 CleanBar(model: model, removalMode: removalMode) { isConfirming = true }
             }
             .alert(confirmTitle, isPresented: $isConfirming) {
-                Button(model.cleanButtonTitle(mode: removalMode), role: .destructive) {
+                // Running tasks removes nothing, so it isn't styled as destructive.
+                Button(model.cleanButtonTitle(mode: removalMode), role: model.selectedRemovals.isEmpty ? nil : .destructive) {
                     Task { await model.cleanSelected(mode: removalMode) }
                 }
                 Button("Cancel", role: .cancel) {}
@@ -57,21 +58,20 @@ struct CleanerView: View {
             // The list is built once the scan finishes: rows streamed into a macOS List
             // can keep wrong heights (an AppKit row-height bug), so show progress instead.
             ScanProgressView(model: model)
-        } else if sections.isEmpty {
-            ContentUnavailableView {
-                Label("Nothing to clean", systemImage: "checkmark.seal")
-            } description: {
-                Text(model.notices.isEmpty ? "\(model.cleaner.title) is tidy." : model.notices.joined(separator: "\n"))
-            }
         } else {
             List {
+                if model.items.isEmpty {
+                    Label("Nothing to clean right now. Here's everything this page checks.", systemImage: "checkmark.seal")
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 4)
+                }
                 // Like DevCleaner: one row per category with its total, opened for detail.
                 ForEach(sections) { section in
                     CategoryRow(section: section, selection: $model.selection,
                                 isExpanded: model.isExpanded(section.category)) {
                         model.toggleExpanded(section.category)
                     }
-                    if model.isExpanded(section.category) {
+                    if model.isExpanded(section.category) && !section.items.isEmpty {
                         ForEach(section.items) { item in
                             ItemRow(item: item, isSelected: model.isSelected(item)) { model.toggle(item) }
                                 .padding(.leading, 28)
@@ -99,7 +99,7 @@ struct CleanerView: View {
         case .scanning: model.items.isEmpty ? "Scanning…" : "Scanning… \(model.totalFound.bytesText) so far"
         case .scanned:
             "\(model.totalFound.bytesText) found"
-                + (model.totalReclaimable < model.totalFound ? " (frees \(model.totalReclaimable.bytesText))" : "")
+                + (model.totalFoundReclaimable < model.totalFound ? " (frees \(model.totalFoundReclaimable.bytesText))" : "")
                 + (appModel.diskSpace.map { " · \($0.available.bytesText) available" } ?? "")
         }
     }
@@ -109,23 +109,53 @@ struct CleanerView: View {
         guard case .command(let executable, let arguments) = item.action else { return nil }
         if arguments.first == "simctl" { return "simctl" }
         if arguments.contains(where: { $0.hasSuffix("/brew") }) { return "Homebrew" }
+        if executable == "/usr/bin/osascript", let script = arguments.last {
+            if script.contains("application \"Finder\"") { return "Finder" }
+            // `do shell script "/usr/bin/tmutil …" … with administrator privileges`
+            if let tool = script.firstMatch(of: /do shell script "(\S+)/).map({ ($0.1 as NSString).lastPathComponent }) {
+                return tool == "rm" ? "Stache as an administrator" : tool
+            }
+        }
         return (executable as NSString).lastPathComponent
     }
 
     // MARK: Confirmation
 
     private var confirmTitle: String {
-        let items = model.selectedItems
+        let items = model.selectedRemovals
+        let tasks = model.selectedTasks
+        let taskCount = tasks.count == 1 ? "1 task" : "\(tasks.count) tasks"
+        if items.isEmpty {
+            return tasks.count == 1 ? "Run \u{201C}\(tasks[0].title)\u{201D}?" : "Run \(taskCount)?"
+        }
         let count = items.count == 1 ? "1 item" : "\(items.count) items"
         let size = model.selectedUsage.allocated.bytesText
+        let andRun = tasks.isEmpty ? "" : " and run \(taskCount)"
         return model.selectionGoesToTrash(mode: removalMode)
-            ? "Move \(count) (\(size)) to the Trash?"
-            : "Remove \(count) (\(size))?"
+            ? "Move \(count) (\(size)) to the Trash\(andRun)?"
+            : "Remove \(count) (\(size))\(andRun)?"
     }
 
     private var confirmMessage: String {
-        let items = model.selectedItems
+        let items = model.selectedRemovals
+        let tasks = model.selectedTasks
         var lines: [String] = []
+
+        let needPassword = (items + tasks).filter { $0.badges.contains { $0.text == "Asks for password" } }
+        if !needPassword.isEmpty {
+            // Tasks are named with a verb ("Flush the DNS cache"); items aren't ("Old system logs").
+            let actions = needPassword.map { $0.isTask ? $0.title.lowercasedFirst : "remove " + $0.title.lowercasedFirst }
+            lines.append("macOS will ask for your administrator password to \(actions.formatted(.list(type: .and))).")
+        }
+        if tasks.contains(where: { $0.badges.contains { $0.text == "Restart after" } }) {
+            lines.append("Restart your Mac afterwards to finish clearing font caches.")
+        }
+
+        // Installed apps (on the Uninstaller page) take their data with them.
+        let notClutter = Set(model.cleaner.categories.filter { !$0.countsAsCleanable }.map(\.id))
+        if items.contains(where: { notClutter.contains($0.categoryID) }) {
+            lines.append("Apps are removed along with their settings, caches and saved data.")
+        }
 
         let permanent = items.filter { $0.safety == .permanent }
         if !permanent.isEmpty {
@@ -145,7 +175,9 @@ struct CleanerView: View {
             lines.append("\(running.formatted(.list(type: .and))) is open. Quit it first so it doesn't recreate files while Stache cleans.")
         }
         if lines.isEmpty {
-            lines.append("Everything selected is rebuilt or downloaded again when needed.")
+            lines.append(items.isEmpty
+                ? "None of your files are removed."
+                : "Everything selected is rebuilt or downloaded again when needed.")
         }
         return lines.joined(separator: "\n\n")
     }
@@ -172,6 +204,9 @@ private struct ScanProgressView: View {
                     Spacer(minLength: 24)
                     if items.isEmpty {
                         ProgressView().controlSize(.small)
+                    } else if items.allSatisfy(\.isTask) {
+                        Text(items.count == 1 ? "1 task" : "\(items.count) tasks")
+                            .foregroundStyle(.secondary)
                     } else {
                         Text(items.reduce(Int64(0)) { $0 + $1.usage.allocated }.bytesText)
                             .monospacedDigit()
@@ -195,18 +230,29 @@ private struct CategoryRow: View {
     let isExpanded: Bool
     let toggleExpanded: () -> Void
 
+    private var isEmpty: Bool { section.items.isEmpty }
+    private var countText: String {
+        let count = section.items.count
+        if isEmpty { return "Nothing found" }
+        if section.isTasks { return count == 1 ? "1 task" : "\(count) tasks" }
+        return count == 1 ? "1 item" : "\(count) items"
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
-                .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                .rotationEffect(.degrees(isExpanded && !isEmpty ? 90 : 0))
                 .frame(width: 12)
+                .opacity(isEmpty ? 0 : 1)
 
             Toggle(sources: itemBindings, isOn: \.self) { EmptyView() }
                 .toggleStyle(.checkbox)
                 .labelsHidden()
                 .disabled(itemBindings.isEmpty)
+                // With no items, a select-all checkbox reads as "all selected", so hide it.
+                .opacity(isEmpty ? 0 : 1)
 
             Image(systemName: section.category.symbol)
                 .font(.title3)
@@ -217,27 +263,33 @@ private struct CategoryRow: View {
                 HStack(spacing: 6) {
                     Text(section.category.title)
                         .font(.headline)
-                    Text(section.items.count == 1 ? "1 item" : "\(section.items.count) items")
+                    Text(countText)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Text(section.category.summary)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(isExpanded ? nil : 1)
+                    .lineLimit(isExpanded || isEmpty ? nil : 1)
             }
 
             Spacer(minLength: 12)
 
-            Text(section.total.bytesText)
+            // Tasks free no space, so they show no size.
+            Text(isEmpty ? "—" : section.isTasks ? "" : section.total.bytesText)
                 .font(.headline)
                 .monospacedDigit()
+                .foregroundStyle(isEmpty ? .secondary : .primary)
         }
         .padding(.vertical, 6)
+        .opacity(isEmpty ? 0.6 : 1)
         .contentShape(.rect)
-        .onTapGesture { withAnimation(.snappy(duration: 0.2)) { toggleExpanded() } }
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(isExpanded ? "Collapse" : "Expand")
+        .onTapGesture {
+            guard !isEmpty else { return }
+            withAnimation(.snappy(duration: 0.2)) { toggleExpanded() }
+        }
+        .accessibilityAddTraits(isEmpty ? [] : .isButton)
+        .accessibilityHint(isEmpty ? "Nothing found" : isExpanded ? "Collapse" : "Expand")
     }
 
     private var itemBindings: [Binding<Bool>] {
@@ -248,5 +300,15 @@ private struct CategoryRow: View {
                     if isOn { selection.insert(id) } else { selection.remove(id) }
                 })
         }
+    }
+}
+
+private extension String {
+    /// "Flush the DNS cache" → "flush the DNS cache", for use mid-sentence.
+    /// "Old system logs" → "old system logs", but names like "Time Machine snapshots" stay as they are.
+    var lowercasedFirst: String {
+        let names = ["Time Machine", "Xcode", "Finder", "Spotlight", "Homebrew", "Gradle", "Android", "Safari"]
+        if names.contains(where: hasPrefix) { return self }
+        return prefix(1).lowercased() + dropFirst()
     }
 }

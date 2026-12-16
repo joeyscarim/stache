@@ -69,6 +69,35 @@ private struct BrokenSimulators: SimulatorProviding {
         #expect(items.first?.safety == .permanent)
     }
 
+    @Test func archivesTakeTheirEmptyDateFolderAndShowUploads() async throws {
+        let folder = try TestFolder()
+        let root = "Library/Developer/Xcode/Archives"
+        try folder.plist("\(root)/2026-01-02/A.xcarchive/Info.plist", [
+            "Name": "A", "Distributions": [["uploadEvent": ["state": "success"]]],
+        ])
+        try folder.file("\(root)/2026-01-02/A.xcarchive/Products/app", bytes: 5000)
+        try folder.plist("\(root)/2026-01-03/B.xcarchive/Info.plist", ["Name": "B", "Distributions": [["uploadEvent": ["state": "failure"]]]])
+        try folder.file("\(root)/2026-01-03/B.xcarchive/Products/app", bytes: 5000)
+        try folder.plist("\(root)/2026-01-03/C.xcarchive/Info.plist", ["Name": "C"])
+        try folder.file("\(root)/2026-01-03/C.xcarchive/Products/app", bytes: 5000)
+        try folder.folder("\(root)/2025-06-01")
+        try folder.file("\(root)/2025-06-02/.DS_Store")
+
+        let items = await scan(cleaner(folder)).items.filter { $0.categoryID == XcodeCleaner.Category.archives }
+        func item(_ title: String) -> CleanableItem? { items.first { $0.title == title } }
+        func removes(_ title: String) -> [String] {
+            guard case .files(let urls) = item(title)?.action else { return [] }
+            return urls.map(\.lastPathComponent)
+        }
+        // Alone in its date folder, so the folder goes too. Two in a folder: just the archive.
+        #expect(removes("A") == ["2026-01-02"])
+        #expect(removes("B") == ["B.xcarchive"])
+        #expect(Set(removes("Empty archive folders")) == ["2025-06-01", "2025-06-02"])
+        #expect(item("A")?.badges.map(\.text) == ["Uploaded"])
+        #expect(item("B")?.badges.map(\.text) == ["Upload failed"])
+        #expect(item("C")?.badges.map(\.text) == ["Not uploaded"])
+    }
+
     @Test func deviceSupportMarksTheNewestVersion() async throws {
         let folder = try TestFolder()
         let parent = "Library/Developer/Xcode/iOS DeviceSupport"
@@ -80,6 +109,7 @@ private struct BrokenSimulators: SimulatorProviding {
         #expect(items.count == 3)
         let newest = items.filter { $0.badges.contains { $0.text == "Newest" } }
         #expect(newest.map(\.title) == ["iOS 17.10 (21C1)"])
+        #expect(Set(items.filter(\.isOlderVersion).map(\.title)) == ["iOS 17.0 (21A329)", "iOS 16.4.1 (20E252)"])
         #expect(items.first { $0.title == "iOS 17.0 (21A329)" }?.subtitle == "iPhone15,2")
     }
 

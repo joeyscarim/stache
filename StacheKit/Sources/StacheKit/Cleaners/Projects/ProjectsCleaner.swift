@@ -218,6 +218,9 @@ struct ArtifactRule: Sendable {
 
         ArtifactRule(name: "build", markers: gradle, category: C.android, symbol: "hammer", safety: .rebuilds),
         ArtifactRule(name: ".gradle", markers: gradle, category: C.android, symbol: "tray", safety: .rebuilds),
+        ArtifactRule(name: ".cxx", markers: gradle, category: C.android, symbol: "cpu", safety: .rebuilds),
+        ArtifactRule(name: ".externalNativeBuild", markers: gradle, category: C.android, symbol: "cpu", safety: .rebuilds),
+        ArtifactRule(name: ".kotlin", markers: gradle, category: C.android, symbol: "tray", safety: .rebuilds),
         ArtifactRule(name: ".dart_tool", markers: ["pubspec.yaml"], category: C.android, symbol: "tray", safety: .rebuilds),
         ArtifactRule(name: "build", markers: ["pubspec.yaml"], category: C.android, symbol: "hammer", safety: .rebuilds),
 

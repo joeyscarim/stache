@@ -126,24 +126,64 @@ public struct XcodeCleaner: Cleaner {
     // MARK: Archives
 
     func findArchives() -> [Candidate] {
-        folders(in: archives)
-            .flatMap { day in folders(in: day).filter { $0.pathExtension == "xcarchive" } }
-            .map { archive in
-                let info = NSDictionary(contentsOf: archive.appending(path: "Info.plist"))
-                let app = info?["ApplicationProperties"] as? [String: Any]
-                let version = app?["CFBundleShortVersionString"] as? String
-                let build = app?["CFBundleVersion"] as? String
-                let name = info?["Name"] as? String ?? archive.deletingPathExtension().lastPathComponent
-                var title = name
-                if let version { title += " \(version)" }
-                if let build { title += " (\(build))" }
-                return Candidate(CleanableItem(
-                    id: archive.path, categoryID: Category.archives,
-                    title: title, subtitle: app?["CFBundleIdentifier"] as? String,
-                    symbol: "archivebox",
-                    lastUsed: info?["CreationDate"] as? Date ?? modificationDate(archive),
-                    safety: .permanent, action: .files([archive])))
+        var emptyDays: [URL] = []
+        var candidates: [Candidate] = []
+        for day in folders(in: archives) {
+            let entries = contents(of: day).filter { $0.lastPathComponent != ".DS_Store" }
+            let archivesInDay = entries.filter { $0.pathExtension == "xcarchive" }
+            if entries.isEmpty {
+                emptyDays.append(day)
+                continue
             }
+            // When an archive is all that's in its date folder, remove the folder with it,
+            // so no empty date folders are left behind.
+            let onlyOne = archivesInDay.count == 1 && entries.count == 1
+            candidates += archivesInDay.map { archive in
+                Candidate(archiveItem(archive, removing: onlyOne ? day : archive))
+            }
+        }
+        if !emptyDays.isEmpty {
+            candidates.append(Candidate(CleanableItem(
+                id: archives.path + "#empty", categoryID: Category.archives,
+                title: "Empty archive folders",
+                subtitle: "\(emptyDays.count) date \(emptyDays.count == 1 ? "folder" : "folders") with no archives left in \(emptyDays.count == 1 ? "it" : "them")",
+                symbol: "folder", lastUsed: emptyDays.compactMap(modificationDate).max(), safety: .rebuilds,
+                badges: [Badge("Empty", tone: .good, help: "Left behind when archives were deleted.")],
+                action: .files(emptyDays)), measure: []))  // Empty, so measuring would drop it.
+        }
+        return candidates
+    }
+
+    private func archiveItem(_ archive: URL, removing target: URL) -> CleanableItem {
+        let info = NSDictionary(contentsOf: archive.appending(path: "Info.plist"))
+        let app = info?["ApplicationProperties"] as? [String: Any]
+        let version = app?["CFBundleShortVersionString"] as? String
+        let build = app?["CFBundleVersion"] as? String
+        let name = info?["Name"] as? String ?? archive.deletingPathExtension().lastPathComponent
+        var title = name
+        if let version { title += " \(version)" }
+        if let build { title += " (\(build))" }
+        return CleanableItem(
+            id: archive.path, categoryID: Category.archives,
+            title: title, subtitle: app?["CFBundleIdentifier"] as? String,
+            symbol: "archivebox",
+            lastUsed: info?["CreationDate"] as? Date ?? modificationDate(archive),
+            safety: .permanent, badges: Self.uploadBadges(info?["Distributions"] as? [[String: Any]]),
+            action: .files([target]))
+    }
+
+    /// Xcode records each distribution in the archive's Info.plist. One whose upload
+    /// succeeded means App Store Connect has the build and its symbols.
+    static func uploadBadges(_ distributions: [[String: Any]]?) -> [Badge] {
+        guard let distributions, !distributions.isEmpty else {
+            return [Badge("Not uploaded", help: "Xcode has no record of distributing this archive.")]
+        }
+        let uploaded = distributions.contains {
+            ($0["uploadEvent"] as? [String: Any])?["state"] as? String == "success"
+        }
+        return uploaded
+            ? [Badge("Uploaded", tone: .good, help: "Uploaded to App Store Connect, which keeps the build and its crash report symbols.")]
+            : [Badge("Upload failed", tone: .warning, help: "Xcode tried to distribute this archive, but no upload succeeded.")]
     }
 
     // MARK: Device support
@@ -173,16 +213,23 @@ public struct XcodeCleaner: Cleaner {
                     title: title, subtitle: entry.parsed?.model,
                     symbol: Self.deviceSymbol(displayPlatform),
                     lastUsed: modificationDate(entry.folder), safety: .redownloads,
-                    badges: badges, action: .files([entry.folder])))
+                    badges: badges, action: .files([entry.folder]),
+                    isOlderVersion: newest != nil && entry.parsed != nil && entry.parsed?.version != newest))
             }
         }
     }
 
     // MARK: Caches
 
-    func findCaches() -> [Candidate] {
+    public var claimedPaths: [URL] {
+        cachePlaces.map(\.url) + [simulatorLogs]
+    }
+
+    private var simulatorLogs: URL { library.appending(path: "Logs/CoreSimulator") }
+
+    private var cachePlaces: [(title: String, subtitle: String, url: URL, symbol: String, safety: Safety)] {
         let caches = library.appending(path: "Caches")
-        let places: [(title: String, subtitle: String, url: URL, symbol: String, safety: Safety)] = [
+        return [
             ("Xcode Cache", "Xcode's own caches", caches.appending(path: "com.apple.dt.Xcode"), "hammer", .rebuilds),
             ("Swift Package Cache", "Package sources downloaded for all projects",
              caches.appending(path: "org.swift.swiftpm"), "shippingbox", .redownloads),
@@ -199,7 +246,10 @@ public struct XcodeCleaner: Cleaner {
             ("iOS Device Logs", "Logs copied from your devices by older Xcode versions",
              xcodeFolder.appending(path: "iOS Device Logs"), "doc.text", .permanent),
         ]
-        var candidates = places.compactMap { place -> Candidate? in
+    }
+
+    func findCaches() -> [Candidate] {
+        var candidates = cachePlaces.compactMap { place -> Candidate? in
             guard FileManager.default.fileExists(atPath: place.url.path) else { return nil }
             return Candidate(CleanableItem(
                 id: place.url.path, categoryID: Category.caches,
@@ -208,7 +258,6 @@ public struct XcodeCleaner: Cleaner {
         }
 
         // Simulator logs: remove what's inside, since the folder itself is shared.
-        let simulatorLogs = library.appending(path: "Logs/CoreSimulator")
         let logContents = contents(of: simulatorLogs)
         if !logContents.isEmpty {
             candidates.append(Candidate(CleanableItem(

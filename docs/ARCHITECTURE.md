@@ -21,7 +21,7 @@ Stache/                  The macOS app
 StacheKit/
   Sources/StacheKit/
     Core/                Shared by every cleaner (see below)
-    Cleaners/            One folder per cleaner: Xcode, Homebrew, AIAgents
+    Cleaners/            One folder per cleaner: Xcode, Android, Homebrew, Projects, PackageCaches, AIAgents, Maintenance, Uninstaller
   Sources/stache/        The command-line tool
   Tests/StacheKitTests/  Swift Testing suites
 Config/                  xcconfig files; signing lives in git-ignored Signing.local.xcconfig
@@ -35,7 +35,12 @@ A **cleaner** (`Cleaner` protocol) is one sidebar page. It has:
 - `categories`: the headings its items are grouped under
 - `allowedRoots`: the only folders it may remove from
 - `relatedApps`: apps to warn about if they're open (like Xcode)
+- `claimedPaths`: what it lists from shared folders like `~/Library/Caches`, so the Maintenance page leaves those out (defaults to none)
 - `scan()`: an `AsyncStream<ScanEvent>` that sends each item as soon as its size is known, plus notices like "simctl isn't installed"
+
+A `CleanCategory` with `countsAsCleanable: false` (the Uninstaller's installed apps, Maintenance's upkeep tasks) is shown on its page but left out of the cleanable totals on the Overview and in the sidebar.
+
+An item with `isTask: true` is a job to run, not something to remove, like rebuilding the Launch Services database. Its `.command` action runs it, it has no size, it stays listed after it runs, and "Select All" skips it. The clean button reads "Run" when only tasks are selected. A task that needs root runs through `osascript … with administrator privileges`, so macOS asks for the password.
 
 A cleaner **never deletes anything itself**. Each `CleanableItem` carries a `CleanAction`:
 
@@ -46,7 +51,7 @@ A cleaner **never deletes anything itself**. Each `CleanableItem` carries a `Cle
 
 ## Scanning and measuring
 
-`ScanStream.run(_:)` takes a list of `ScanSource`s (like "Derived Data" or "Simulators"), runs them all at once, and measures what they return. A source that throws becomes a notice; it doesn't stop the scan.
+`ScanStream.run(_:)` takes a list of `ScanSource`s (like "Derived Data" or "Simulators"), runs them all at once, and measures what they return. A source that throws becomes a notice; it doesn't stop the scan. A source made with `ScanSource(_:findings:)` can send its own notices too, like a missing permission.
 
 `DiskUsageScanner` measures folders:
 
@@ -60,9 +65,10 @@ A cleaner **never deletes anything itself**. Each `CleanableItem` carries a `Cle
 - `AppModel` holds one `CleanerModel` per cleaner, the planned pages shown as "Coming soon", and storage state: `DiskSpace` (refreshed on launch, every 30 s, on app activation and after each clean), the Trash's size, and the running "cleaned" total (`UserDefaults` key `totalCleaned`). Every page is scanned on launch so the Overview has numbers right away.
 - `OverviewView` is the home page. `StorageBar` draws the disk split into used / cleanable / purgeable / free, and `SidebarDiskMeter` is a small version pinned under the sidebar. "Cleanable" everywhere is the *reclaimable* size (after clones and hard links), so the numbers agree across pages.
 - `CleanerModel` holds a page's items, selection, open categories, scan phase and last clean result.
-- `CleanerView` follows DevCleaner's shape: one row per category with its total and a select-all checkbox (`Toggle(sources:)`), closed by default and opened to show items. The bottom bar (`CleanBar`) shows the selection and the result of the last clean.
+- `CleanerView` follows DevCleaner's shape: one row per category with its total and a select-all checkbox (`Toggle(sources:)`), closed by default and opened to show items. Every category is shown, even with nothing found (dimmed, "Nothing found"), so each page shows everything it checks. The bottom bar (`CleanBar`) shows the selection and the result of the last clean.
 - While a scan runs, `ScanProgressView` shows each category with a spinner and a running total (in the spirit of OnyX's maintenance run). The `List` is built once the scan finishes.
 - The removal mode (`Trash` or `Delete`) is stored in `@AppStorage("removalMode")` and set in Settings.
+- Themes live in `AppTheme` (the accent, and a "Purgeable" color that stays distinct from it) and `AppAppearance` (System, Light, Dark), stored as `appTheme` and `appAppearance`. `.themed()` on each scene sets `.tint`, the `\.appTheme` environment value and `NSApp.appearance`. Views use `.tint` or `theme.accent`, never a fixed blue, so every theme reaches them. To check one in a snapshot without changing your settings, pass it as an argument: `Stache -appTheme forest -appAppearance light`.
 
 ### Why the list isn't streamed
 
@@ -74,20 +80,56 @@ Streaming rows into a macOS `List` as they're found made AppKit log "Application
 2. Keep `allowedRoots` as tight as possible, and only produce `.files` actions for paths inside them.
 3. Prefer the tool's own cleanup command (`brew cleanup`, `npm cache clean`) as a `.command` action when one exists.
 4. Make its home folder and any tool calls injectable, like `XcodeCleaner(home:simulators:)`, and test it against a `TestFolder`. Include a test that every `.files` path passes `PathGuard`, like `everyFileItemIsInsideAnAllowedRoot`.
-5. Add it to `Cleaners.all()` and remove its entry from `AppModel.planned`.
+5. If it lists anything in `~/Library/Caches` or `~/Library/Logs`, return those paths from `claimedPaths` so the Maintenance page doesn't list them too.
+6. Add it to `Cleaners.all()`, remove its entry from `AppModel.planned`, and update its card in `Roadmap.sections` (`RoadmapView.swift`).
 
 ## Cleaners so far
 
 | Cleaner | Finds | Removes with |
 |---|---|---|
 | `XcodeCleaner` | Derived data, simulators, runtimes, device support, archives, caches | Files; `xcrun simctl delete` / `simctl runtime delete` |
+| `AndroidCleaner` | Emulators, system images, SDK packages, Gradle caches and downloads, Android Studio caches and old versions | Files |
 | `HomebrewCleaner` | Download cache, old kegs, unneeded dependencies, installed formulae and casks | Files (cache); `brew cleanup`, `brew uninstall` |
 | `ProjectsCleaner` | Build folders (`node_modules`, `target`, `.build`, `.venv`, …) inside the user's code folders | Files |
+| `PackageCachesCleaner` | npm, pnpm, Yarn, Bun, Deno, pip, uv, Poetry, Cargo, Go, Maven, Composer and other caches; Playwright and Cypress browsers; Docker | Files; `go clean -modcache`, `docker … prune` |
+| `MaintenanceCleaner` | App, browser and system caches and logs no other page lists, user and system crash reports, old system logs, the Trash, Time Machine local snapshots, upkeep tasks | Files; `rm` as root, Finder (`empty trash`), `tmutil`, `lsregister`, `qlmanage`, `atsutil`, `diskutil`, `dscacheutil`, `mdutil` |
+| `UninstallerCleaner` | Apps with their support files in `~/Library`, and leftovers from deleted apps | Files |
 | `AIAgentsCleaner` | Claude Code and Codex conversations, T3 Code worktrees and scratch folders, agent caches and logs, Electron app caches, local models | Files; `git worktree remove` (refuses dirty worktrees) |
 
 Two rules worth knowing in `AIAgentsCleaner`:
 - **Claude Code memory is never removed.** A project folder in `~/.claude/projects` holds session transcripts (`<uuid>.jsonl`, `<uuid>/`) and a `memory/` folder. Only the session files are listed for removal (see `conversationsNeverIncludeMemory`).
 - **Electron caches keep sign-ins.** Only Chromium cache folders (`Cache`, `Code Cache`, `GPUCache`, …) are removed, never cookies, local storage or IndexedDB.
+
+Two rules worth knowing in `AndroidCleaner`:
+- **Running things are checked with `ps`.** A running emulator (`qemu-system-* -avd <name>`) can't be selected, and Gradle items get a "Gradle running" badge while a Gradle daemon is up (`AndroidProcesses`).
+- **Only old Android Studio versions are removed whole.** Each version keeps `AndroidStudio<version>` folders in Caches, Application Support and Logs. The newest per channel (stable, Preview) only has its caches (`studioCacheEntries`) and logs listed; its settings, plugins and `LocalHistory` are kept.
+
+How `UninstallerCleaner` decides what belongs to what:
+- **By bundle ID, longest match wins.** Each file in the `~/Library` folders it knows (`Preferences`, `Caches`, `Containers`, `Saved Application State`, …) is named after a bundle ID. `owner(of:installed:)` gives it to the installed app with the longest ID that equals it or is a dot-separated prefix of it, so `com.example.Chrome.canary` files never go with `com.example.Chrome`.
+- **Installed means anywhere Spotlight sees an app** (`mdfind`), not just the Applications folders. Without Spotlight, no leftovers are listed.
+- **Leftovers need evidence of an app** (`showsAnApp`): a container, saved window state, scripts folder, or AppKit window keys in its preferences. Apple's IDs are skipped.
+- **macOS protections are checked, not fought.** An app bundle that `access(W_OK)` says can't be moved is shown disabled: root-owned ones are removed in Finder, others need App Management access. Containers are only included with Full Disk Access (probed by reading `~/.Trash`), so without it a scan only lists container names and never reads inside other apps' containers. The app bundle is always first in an item's files, so if macOS refuses it, nothing else is touched.
+
+Root-owned files in `MaintenanceCleaner`:
+- **Rotated system logs** (`/private/var/log/*.N.gz|bz2`) are removed with one `rm -rf` run as root through `Shell.administratorArguments`. `administratorRemove` builds it: every path must pass a `PathGuard` for its folder, and names with quotes or backslashes are left out, so the shell command needs no escaping.
+- **System crash reports** (`/Library/Logs/DiagnosticReports`) are plain `.files` when the folder is writable, which it is for admins (group `_analyticsusers`), and `rm` as root otherwise. Only files are removed, never the folders macOS keeps there.
+- **The Trash** is emptied by Finder (`osascript -e 'tell application "Finder" to empty trash'`), so it works without Full Disk Access. That needs the `com.apple.security.automation.apple-events` entitlement (`Stache/Stache.entitlements`, required under the hardened runtime) and `NSAppleEventsUsageDescription`. The Overview's Empty Trash deletes `~/.Trash` directly instead, and needs Full Disk Access.
+- **Local snapshots** come from `tmutil listlocalsnapshots /` and are deleted with `tmutil deletelocalsnapshots /` as root. macOS doesn't report their size.
+
+`CleanableItem.isOlderVersion` marks an item that has a newer version of the same thing on disk (device support per platform, SDK packages per kind, Gradle wrapper versions, old Android Studio versions, old Homebrew kegs, pnpm stores, Playwright revisions, Cypress versions). **Select → Older Versions, Keep Newest** picks them.
+
+How `MaintenanceCleaner` avoids listing things twice:
+- **Other pages' paths are skipped.** `Cleaners.all()` passes it every other cleaner's `claimedPaths` (read at scan time), plus the Uninstaller's leftovers (`UninstallerCleaner.leftoverFiles()`). A folder that holds a claimed path is opened and its other entries listed instead, so `Caches/Google` gives Chrome to Browser Caches and leaves Android Studio's folders to the Android page.
+- **Caches are sorted by name.** `com.apple.*` and a short list of Apple services go to System Caches, known browser folders to Browser Caches, everything else to App Caches, titled with the app Spotlight finds for its bundle ID. Running apps (from `ps`, mapped to bundle IDs through each `.app`'s Info.plist) can't be selected.
+
+`AppleIntelligence` (not a cleaner) backs the Apple Intelligence page:
+- **Model sizes come from macOS's private asset service**, read-only: `UAFAssetSetManager generateInformationWithError:` in `UnifiedAssetFramework`, loaded with `dlopen` and called through the Objective-C runtime, so a macOS that drops it just gets "macOS didn't say". The mapping comes from pared and RemoveMacAI (both MIT). Nothing is deleted: the models are under SIP.
+- **Model versions come from the asset specifier.** `com.apple.fm.code.generate_small_v2.base` is version 2 of `…generate_small`. Files of one version (base, tokenizer) are summed. A group lists versions only when a model has two or more and each is at least 50 MB: small numbered prompt files like `photos_memories_global_traits_v2` and `_v3` are used side by side and aren't leftovers.
+- **Menu and button switches are feature-flag overrides.** `FeatureFlag` writes `<domain>.plist` in `/Library/Preferences/FeatureFlags/Domain` (`IntelligenceFlow › Campo` for "Ask Siri", `WritingTools › LightweightUI_macOS` for the floating buttons) through `Shell.administratorArguments`, which runs `osascript … with administrator privileges`. A switch is only shown when `/System/Library/FeatureFlags/Domain` lists the flag on the running macOS. Changes take effect after a restart.
+
+Notes on `PackageCachesCleaner`:
+- **Each cache's parent folder is an allowed root**, computed from the list of places, so a cache can't lead a removal anywhere else.
+- **Tools are found without PATH.** Apps opened from the Dock don't get the shell's PATH, so `Executables.find` looks in Homebrew, `/usr/local/bin` and each tool's usual folders. Docker's `system df` runs with a 15-second timeout (`Shell.run(_:_:timeout:)`) so a stuck daemon can't hang the scan.
 
 `ProjectsCleaner` walks the code folders with `readdir` (using `d_type`, so no stat per entry) up to 12 levels deep. It doesn't descend into a folder it matched, hidden folders, bundles or `Library`. Each `ArtifactRule` pairs a folder name with a marker file that must sit beside it, so a stray `build` folder isn't touched. The folders searched come from `ProjectFolders`: the user's list in Settings (stored in the `com.joeyscarim.stache.shared` defaults suite, so the CLI sees it too), or common names found in the home folder.
 
@@ -101,4 +143,4 @@ Debug builds save a picture of the window and quit when launched with `STACHE_SN
 STACHE_SNAPSHOT=/tmp/stache.png build/DerivedData/Build/Products/Debug/Stache.app/Contents/MacOS/Stache
 ```
 
-Add `STACHE_SNAPSHOT_PAGE=<cleaner id>` to open a page, and `STACHE_SNAPSHOT_SELECT=all`, `expand` or `all,expand` to select everything or open every category first. Use `STACHE_SNAPSHOT_DELAY=<seconds>` (default 4) for pages that take longer to scan, such as Projects. Glass effects (the sidebar, the bar's edge blur) don't show up in these pictures.
+Add `STACHE_SNAPSHOT_PAGE=<cleaner id>` to open a page, and `STACHE_SNAPSHOT_SELECT=all`, `older`, `expand` or a mix like `older,expand` to select everything or every older version, or open every category first. Use `STACHE_SNAPSHOT_DELAY=<seconds>` (default 4) for pages that take longer to scan, such as Projects. `STACHE_SNAPSHOT_HEIGHT=<points>` makes the window taller first, to see the bottom of long pages. `STACHE_SNAPSHOT_HOVER=<segment>` (Used, Cleanable, Purgeable or Free) shows the Overview storage bar's hover card for that segment. Glass effects (the sidebar, the bar's edge blur) don't show up in these pictures.

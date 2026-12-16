@@ -38,21 +38,13 @@ struct ItemRow: View {
 
             Spacer(minLength: 12)
 
-            SafetyIcon(safety: item.safety)
+            if !item.isTask {
+                SafetyIcon(safety: item.safety)
+            }
 
             VStack(alignment: .trailing, spacing: 2) {
-                Text(item.usage.allocated.bytesText)
-                    .monospacedDigit()
-                if item.usage.isMostlyShared {
-                    Text("frees \(item.usage.reclaimable.bytesText)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .help("Some of this is shared with APFS clones elsewhere, so removing it frees less.")
-                } else if let lastUsed = item.lastUsed {
-                    Text(lastUsed, format: .relative(presentation: .named))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .help("Last used \(lastUsed.formatted(date: .abbreviated, time: .shortened))")
+                if !item.isTask {
+                    sizeAndDate
                 }
             }
             .frame(minWidth: 90, alignment: .trailing)
@@ -69,6 +61,23 @@ struct ItemRow: View {
                     NSPasteboard.general.setString(url.path, forType: .string)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var sizeAndDate: some View {
+        Text(item.usage.allocated.bytesText)
+            .monospacedDigit()
+        if item.usage.isMostlyShared {
+            Text("frees \(item.usage.reclaimable.bytesText)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .help("Some of this is shared with APFS clones elsewhere, so removing it frees less.")
+        } else if let lastUsed = item.lastUsed {
+            Text(lastUsed, format: .relative(presentation: .named))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .help("Last used \(lastUsed.formatted(date: .abbreviated, time: .shortened))")
         }
     }
 }

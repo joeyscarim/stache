@@ -17,6 +17,12 @@ public struct CleanableItem: Identifiable, Sendable, Hashable {
     public var action: CleanAction
     /// When set, the item is shown but can't be selected, and this says why.
     public var disabledReason: String?
+    /// A job to run rather than something to remove, like rebuilding the Launch Services
+    /// database. Its `.command` action runs it. It frees no space and stays listed after it runs.
+    public var isTask: Bool
+    /// A newer version of the same thing is on disk too, like an older iOS device support
+    /// folder or Gradle version. "Select Older Versions" picks these.
+    public var isOlderVersion: Bool
 
     public init(
         id: String,
@@ -29,7 +35,9 @@ public struct CleanableItem: Identifiable, Sendable, Hashable {
         safety: Safety,
         badges: [Badge] = [],
         action: CleanAction,
-        disabledReason: String? = nil
+        disabledReason: String? = nil,
+        isTask: Bool = false,
+        isOlderVersion: Bool = false
     ) {
         self.id = id
         self.categoryID = categoryID
@@ -42,6 +50,8 @@ public struct CleanableItem: Identifiable, Sendable, Hashable {
         self.badges = badges
         self.action = action
         self.disabledReason = disabledReason
+        self.isTask = isTask
+        self.isOlderVersion = isOlderVersion
     }
 
     public var isSelectable: Bool { disabledReason == nil }
@@ -118,11 +128,15 @@ public struct CleanCategory: Identifiable, Sendable, Hashable {
     public var title: String
     public var summary: String
     public var symbol: String
+    /// False for things that aren't clutter, like installed apps on the Uninstaller page.
+    /// Their size is shown on the page but left out of the cleanable totals.
+    public var countsAsCleanable: Bool
 
-    public init(id: String, title: String, summary: String, symbol: String) {
+    public init(id: String, title: String, summary: String, symbol: String, countsAsCleanable: Bool = true) {
         self.id = id
         self.title = title
         self.summary = summary
         self.symbol = symbol
+        self.countsAsCleanable = countsAsCleanable
     }
 }

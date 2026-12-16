@@ -27,6 +27,11 @@ public struct CleanResult: Sendable {
         public var message: String
     }
 
+    /// Items that were removed, leaving out tasks that ran.
+    public var removedFiles: [CleanableItem] { removed.filter { !$0.isTask } }
+    /// Tasks that ran without errors.
+    public var tasksRun: [CleanableItem] { removed.filter(\.isTask) }
+
     /// Space freed, or moved to the Trash in `.trash` mode.
     public var bytes: Int64 { removed.reduce(0) { $0 + $1.usage.reclaimable } }
     /// Bytes that went to the Trash rather than being deleted.

@@ -15,9 +15,16 @@ public protocol Cleaner: Sendable {
     var allowedRoots: [URL] { get }
     /// Bundle IDs of apps that should be quit before cleaning (like Xcode).
     var relatedApps: [RelatedApp] { get }
+    /// Files and folders this page lists from shared folders like `~/Library/Caches` and
+    /// `~/Library/Logs`. The Maintenance page leaves them out so nothing is listed twice.
+    var claimedPaths: [URL] { get }
 
     /// Finds items, sending each one as soon as its size is known.
     func scan() -> AsyncStream<ScanEvent>
+}
+
+public extension Cleaner {
+    var claimedPaths: [URL] { [] }
 }
 
 public struct RelatedApp: Sendable, Hashable {

@@ -30,6 +30,10 @@ struct CleanBar: View {
                     .disabled(model.untouched(months: 3).isEmpty)
                 Button("Select Untouched for a Year+") { model.selectUntouched(months: 12) }
                     .disabled(model.untouched(months: 12).isEmpty)
+                if !model.olderVersions.isEmpty {
+                    Button("Select Older Versions, Keep Newest") { model.selectOlderVersions() }
+                        .help("Selects every version that has a newer one installed, like older iOS device support or Gradle versions.")
+                }
                 Divider()
                 Button("Select None") { model.selectNone() }
             } label: {
@@ -52,10 +56,13 @@ struct CleanBar: View {
     }
 
     private var selectionText: some View {
-        let count = model.selectedItems.count
+        let count = model.selectedRemovals.count
+        let tasks = model.selectedTasks.count
         let usage = model.selectedUsage
+        let parts = [count == 0 ? nil : "\(count) selected · \(usage.allocated.bytesText)",
+                     tasks == 0 ? nil : tasks == 1 ? "1 task" : "\(tasks) tasks"].compactMap { $0 }
         return VStack(alignment: .leading, spacing: 1) {
-            Text(count == 0 ? "Nothing selected" : "\(count) selected · \(usage.allocated.bytesText)")
+            Text(parts.isEmpty ? "Nothing selected" : parts.joined(separator: " + "))
                 .monospacedDigit()
             if count > 0, usage.isMostlyShared {
                 Text("Frees about \(usage.reclaimable.bytesText); the rest is shared with clones")
@@ -112,11 +119,17 @@ struct CleanBar: View {
     }
 
     private func summary(_ result: CleanResult) -> String {
+        let tasks = result.tasksRun
+        let ran = tasks.count == 1 ? "Ran \u{201C}\(tasks[0].title)\u{201D}" : "Ran \(tasks.count) tasks"
+        guard !result.removedFiles.isEmpty else {
+            if !tasks.isEmpty { return ran }
+            return result.failures.contains(where: \.item.isTask) ? "Nothing ran" : "Nothing was removed"
+        }
         let bytes = result.bytes.bytesText
-        if result.removed.isEmpty { return "Nothing was removed" }
-        if result.bytesInTrash == result.bytes { return "Moved \(bytes) to the Trash" }
-        if result.bytesInTrash > 0 { return "Removed \(bytes)" }
-        return "Freed \(bytes)"
+        let removed = if result.bytesInTrash == result.bytes { "Moved \(bytes) to the Trash" }
+            else if result.bytesInTrash > 0 { "Removed \(bytes)" }
+            else { "Freed \(bytes)" }
+        return tasks.isEmpty ? removed : removed + " · " + (tasks.count == 1 ? "ran 1 task" : "ran \(tasks.count) tasks")
     }
 }
 

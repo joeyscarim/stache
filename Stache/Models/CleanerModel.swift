@@ -17,6 +17,8 @@ final class CleanerModel: Identifiable {
         var id: String { category.id }
         var total: Int64 { items.reduce(0) { $0 + $1.usage.allocated } }
         var selectableIDs: [CleanableItem.ID] { items.filter(\.isSelectable).map(\.id) }
+        /// Upkeep tasks, like rebuilding Launch Services: they're run, not removed.
+        var isTasks: Bool { !items.isEmpty && items.allSatisfy(\.isTask) }
     }
 
     enum SortOrder: String, CaseIterable, Identifiable {
@@ -95,12 +97,17 @@ final class CleanerModel: Identifiable {
 
     // MARK: Lists and totals
 
-    /// Categories in the cleaner's order, each sorted biggest first. Empty ones are left out.
+    /// Every category in the cleaner's order, each sorted by the chosen order. Empty ones
+    /// are kept, so the page always shows everything it checks and where it would appear.
     var sections: [Section] {
         let byCategory = Dictionary(grouping: items, by: \.categoryID)
-        return cleaner.categories.compactMap { category in
-            guard let items = byCategory[category.id], !items.isEmpty else { return nil }
-            return Section(category: category, items: items.sorted(by: areInOrder))
+        return cleaner.categories.map { category in
+            let items = byCategory[category.id] ?? []
+            // Tasks have no size or date, so they keep a steady order by name.
+            let sorted = items.allSatisfy(\.isTask)
+                ? items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+                : items.sorted(by: areInOrder)
+            return Section(category: category, items: sorted)
         }
     }
 
@@ -117,13 +124,23 @@ final class CleanerModel: Identifiable {
     }
 
     var totalFound: Int64 { items.reduce(0) { $0 + $1.usage.allocated } }
+    /// What removing everything on the page would free, apps included.
+    var totalFoundReclaimable: Int64 { items.reduce(0) { $0 + $1.usage.reclaimable } }
     /// What removing everything found would actually free (after clones and hard links).
-    var totalReclaimable: Int64 { items.reduce(0) { $0 + $1.usage.reclaimable } }
+    /// Categories that aren't clutter, like installed apps, are left out.
+    var totalReclaimable: Int64 {
+        let counted = Set(cleaner.categories.filter(\.countsAsCleanable).map(\.id))
+        return items.filter { counted.contains($0.categoryID) }.reduce(0) { $0 + $1.usage.reclaimable }
+    }
     var hasScanned: Bool { if case .scanned = phase { true } else { false } }
 
     var selectedItems: [CleanableItem] {
         items.filter { selection.contains($0.id) && $0.isSelectable }
     }
+
+    /// Selected things to remove, leaving out tasks.
+    var selectedRemovals: [CleanableItem] { selectedItems.filter { !$0.isTask } }
+    var selectedTasks: [CleanableItem] { selectedItems.filter(\.isTask) }
 
     var selectedUsage: DiskUsage {
         selectedItems.reduce(.zero) { $0 + $1.usage }
@@ -150,8 +167,9 @@ final class CleanerModel: Identifiable {
         }
     }
 
+    /// Selects everything to remove. Tasks are left for picking one by one.
     func selectAll() {
-        selection = Set(items.filter(\.isSelectable).map(\.id))
+        selection = Set(items.filter { $0.isSelectable && !$0.isTask }.map(\.id))
     }
 
     /// Items not used or changed for `months` months. Ones with no date are left out.
@@ -164,6 +182,15 @@ final class CleanerModel: Identifiable {
         selection = Set(untouched(months: months).map(\.id))
     }
 
+    /// Items with a newer version of the same thing on disk.
+    var olderVersions: [CleanableItem] {
+        items.filter { $0.isSelectable && $0.isOlderVersion }
+    }
+
+    func selectOlderVersions() {
+        selection = Set(olderVersions.map(\.id))
+    }
+
     func selectNone() {
         selection = []
     }
@@ -172,10 +199,12 @@ final class CleanerModel: Identifiable {
 
     /// True when at least one selected item is files that go to the Trash in this mode.
     func selectionGoesToTrash(mode: RemovalMode) -> Bool {
-        mode == .trash && selectedItems.contains { !$0.action.isCommand }
+        mode == .trash && selectedRemovals.contains { !$0.action.isCommand }
     }
 
     func cleanButtonTitle(mode: RemovalMode) -> String {
+        if !selectedTasks.isEmpty && selectedRemovals.isEmpty { return "Run" }
+        if !selectedTasks.isEmpty { return "Clean and Run" }
         if selectionGoesToTrash(mode: mode) { return "Move to Trash" }
         if selectedItems.isEmpty { return mode == .trash ? "Move to Trash" : "Delete" }
         return "Remove"
@@ -198,7 +227,8 @@ final class CleanerModel: Identifiable {
         let remover = Remover(allowedRoots: cleaner.allowedRoots, mode: mode)
         let result = await remover.clean(targets)
         let removed = Set(result.removed.map(\.id))
-        items.removeAll { removed.contains($0.id) }
+        // Tasks stay listed, ready to run again.
+        items.removeAll { removed.contains($0.id) && !$0.isTask }
         selection.subtract(removed)
         lastResult = result
         listGeneration += 1

@@ -23,14 +23,31 @@ public struct Candidate: Sendable {
     }
 }
 
+/// What a source found, plus anything the user should know about it.
+public struct ScanFindings: Sendable {
+    public var candidates: [Candidate]
+    public var notices: [String]
+
+    public init(_ candidates: [Candidate], notices: [String] = []) {
+        self.candidates = candidates
+        self.notices = notices
+    }
+}
+
 /// One place a cleaner looks, like "Derived Data" or "Simulators".
 public struct ScanSource: Sendable {
     public var name: String
-    public var find: @Sendable () async throws -> [Candidate]
+    public var find: @Sendable () async throws -> ScanFindings
 
     public init(_ name: String, find: @escaping @Sendable () async throws -> [Candidate]) {
         self.name = name
-        self.find = find
+        self.find = { ScanFindings(try await find()) }
+    }
+
+    /// A source that can also send notices, like "App Management access is off".
+    public init(_ name: String, findings: @escaping @Sendable () async throws -> ScanFindings) {
+        self.name = name
+        self.find = findings
     }
 }
 
@@ -55,13 +72,15 @@ public enum ScanStream {
     }
 
     private static func scan(_ source: ScanSource, into continuation: AsyncStream<ScanEvent>.Continuation) async {
-        let candidates: [Candidate]
+        let findings: ScanFindings
         do {
-            candidates = try await source.find()
+            findings = try await source.find()
         } catch {
             continuation.yield(.notice("Couldn't check \(source.name): \(error.localizedDescription)"))
             return
         }
+        for notice in findings.notices { continuation.yield(.notice(notice)) }
+        let candidates = findings.candidates
 
         await withTaskGroup(of: Void.self) { group in
             for candidate in candidates {

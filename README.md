@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/app-icon.png" alt="Stache app icon" width="128">
   <h1>Stache</h1>
-  <p>A native Mac app that clears the caches and build leftovers developer tools pile up: Xcode, Homebrew, AI agents like Claude Code and T3 Code, and more. It's free, open source, and clear about what it deletes.</p>
+  <p>A native Mac app that clears the caches and build leftovers developer tools pile up: Xcode, Android Studio, Homebrew, AI agents like Claude Code and T3 Code, and more. It's free, open source, and clear about what it deletes.</p>
 </div>
 
 ## Features
@@ -12,6 +12,8 @@
 - ⚡ Fast scans: folders are measured with `getattrlistbulk` on several threads, with a live running total per category
 - 🧮 Honest sizes: shows what removing something actually frees, after APFS clones and hard links
 - 🛟 Safe by default: moves files to the Trash, only touches the folders each page owns, and labels what can't be recovered
+- 🧓 **Select → Older Versions, Keep Newest** on any page picks every version that has a newer one installed: device support, SDK packages, Gradle, Homebrew kegs, pnpm stores, Playwright and Cypress
+- 🎨 Nine color themes (the same set as unibrow) plus System, Light or Dark mode, in **Settings → Appearance**
 - 🖥️ Native SwiftUI for macOS 26, with no Electron and no background services
 
 ### Overview
@@ -31,10 +33,22 @@ Opens on launch and scans every page in the background (it only reads, and takes
 | **Simulators** | Every simulator with its size and last use. Flags unavailable and never-used ones. Running simulators can't be selected |
 | **Simulator Runtimes** | Each runtime with its size and how many simulators use it. Removed with `simctl runtime delete` |
 | **Device Support** | Debug symbols per OS version, with the newest marked |
-| **Archives** | Name, version and build, marked as unrecoverable since they hold your dSYMs |
+| **Archives** | Name, version and build, marked as unrecoverable since they hold your dSYMs. Each shows whether it was uploaded to App Store Connect. Empty date folders left by deleted archives are listed too, and removing an archive alone in its date folder takes the folder with it |
 | **Caches and Logs** | Xcode, SwiftPM, CocoaPods, Previews, CoreSimulator and documentation caches, plus device and simulator logs |
 
 Custom Derived Data and Archives locations set in Xcode's settings are picked up automatically.
+
+### Android Studio
+
+| What | Notes |
+|---|---|
+| **Emulators** | Every virtual device with its Android version and last use. Flags ones whose system image is gone and ones never started. Running emulators can't be selected |
+| **System Images** | Each image with how many emulators use it |
+| **SDK Packages** | Build tools, SDK platforms, sources, NDKs and CMake, one row per version, with the newest marked |
+| **Gradle** | Downloaded dependencies, the build cache, per-version caches, wrapper downloads, toolchain JDKs and the archives they were unpacked from, daemon logs and Kotlin/Native toolchains. Flags a running Gradle daemon |
+| **Caches and Logs** | Android Studio's indexes and caches (local history is kept), its logs, the SDK Manager's cache, and everything left by older Android Studio versions |
+
+`ANDROID_HOME`, `ANDROID_AVD_HOME` and `GRADLE_USER_HOME` are respected when set.
 
 ### Homebrew
 
@@ -55,7 +69,7 @@ Like npkill, but for every language: finds the build folders inside your code fo
 | **Swift and Xcode** | `.build`, `Pods`, `DerivedData`, and `build` next to an Xcode project |
 | **Rust** | `target` |
 | **Python** | `.venv` and `venv`, `.tox`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache` |
-| **Android, Gradle and Flutter** | `build`, `.gradle`, `.dart_tool` |
+| **Android, Gradle and Flutter** | `build`, `.gradle`, `.cxx` and `.externalNativeBuild` (native C/C++ builds), `.kotlin`, `.dart_tool` |
 | **Other** | Elixir `_build` and `deps`, Zig `.zig-cache` and `zig-out`, `.terraform` |
 
 - A folder only counts when its project file is beside it (`package.json` for `node_modules`, `Cargo.toml` for `target`, …), so a folder that happens to be called `build` is left alone
@@ -63,6 +77,31 @@ Like npkill, but for every language: finds the build folders inside your code fo
 - Build folders written to in the last hour are flagged, since a dev server is probably using them
 - Sort by size, least recently used or name
 - Searches `~/projects`, `~/Developer`, `~/code` and similar folders it finds. Pick your own in **Settings → Projects**
+
+### Package Caches
+
+| What | Notes |
+|---|---|
+| **JavaScript** | npm cache, npx packages and logs, pnpm stores and metadata, Yarn 1 and 2+, Bun, Deno, Corepack, Expo Go downloads and templates, TypeScript type downloads. Older pnpm store versions (`v3`, `v10`) are flagged |
+| **Python** | pip, uv, Poetry (cache, downloads and virtual environments), Pipenv, pre-commit |
+| **Rust** | Cargo's registry and git checkouts, sccache |
+| **Go** | Module cache, removed with `go clean -modcache` since Go makes it read-only, and the build cache |
+| **Other Languages** | Maven, Composer, Bundler, Dart and Flutter, Hex, Zig, Carthage |
+| **Browsers and Tools** | Playwright browsers (older revisions flagged), Cypress versions, Puppeteer, Electron and electron-builder downloads, node-gyp headers |
+| **Docker** | Unused images, stopped containers, unused volumes and build cache, removed with `docker … prune`. Volumes are marked as possibly holding data |
+
+- Sizes are what removing frees: pnpm and uv clone files into projects on APFS, so a store only counts the part no project shares
+- Caches other pages own stay there: SwiftPM and CocoaPods on Xcode, Gradle on Android Studio, Hugging Face on AI Agents
+- `CARGO_HOME`, `GOPATH`, `GOMODCACHE`, `GOCACHE`, `UV_CACHE_DIR`, `XDG_CACHE_HOME` and `npm_config_cache` are respected when set
+
+### Apple Intelligence
+
+| What | Notes |
+|---|---|
+| **On-device models** | How much space macOS's models take, grouped by what uses them: foundation models, Xcode code completion, Siri, Photos, language data and more. When macOS keeps several versions of one model, like Xcode's three code-completion models, it lists them and marks the older ones as likely unused. Read from macOS's asset service |
+| **Menus and buttons** | Switches for the "Ask Siri" item in right-click menus and Siri's floating writing buttons, which macOS has no setting for. They write feature-flag overrides in `/Library/Preferences/FeatureFlags`, ask for your password, and take effect after a restart |
+
+- The models live in a folder System Integrity Protection guards, so Stache doesn't delete them. Turning Apple Intelligence off in System Settings lets macOS remove them. For removing them right away, the page points to [RemoveMacAI](https://github.com/omlahore/RemoveMacAI)
 
 ### AI Agents
 
@@ -73,9 +112,34 @@ Like npkill, but for every language: finds the build folders inside your code fo
 | **Caches and Logs** | Claude Code, Claude, T3 Code, Codex, Gemini CLI, OpenCode and Cursor logs and caches. Web caches of Electron apps without signing you out. Old T3 runtimes |
 | **Local Models** | Ollama, LM Studio and Hugging Face downloads |
 
+### Maintenance
+
+General Mac cleanup and upkeep, in the spirit of OnyX. It lists what's left in `~/Library/Caches` and `~/Library/Logs` after the other pages take theirs, so nothing is counted twice.
+
+| What | Notes |
+|---|---|
+| **App Caches** | Caches apps and tools keep, named after their app. Update downloads (electron-updater, Squirrel `ShipIt`) are flagged. Open apps can't be selected |
+| **Browser Caches** | Safari, Chrome, Firefox, Brave, Edge, Arc, Opera, Vivaldi and others. Sign-ins, history and bookmarks are kept. Open browsers can't be selected |
+| **System Caches** | Caches macOS and Apple's apps keep. A few that hold real data (CloudKit, iCloud Drive, HomeKit) are left alone |
+| **Logs** | Diagnostic logs apps write, plus the older compressed system logs in `/var/log` (asks for an administrator password) |
+| **Crash Reports** | Crash and hang reports in `~/Library/Logs/DiagnosticReports`, and system ones in `/Library/Logs/DiagnosticReports` |
+| **Trash and Snapshots** | The Trash, emptied by Finder so it works without Full Disk Access (macOS asks once whether Stache may control Finder), and Time Machine's local snapshots, deleted with `tmutil` after an administrator password |
+| **Upkeep Tasks** | Rebuild Launch Services, reset Quick Look thumbnails, clear font caches, check the startup disk, flush the DNS cache and rebuild the Spotlight index. The last two ask for an administrator password. Tasks free no space and stay listed after they run |
+
+### Uninstaller
+
+| What | Notes |
+|---|---|
+| **Apps** | Everything in `/Applications` and `~/Applications`, each removed together with its preferences, caches, containers, saved windows, logs, web data and launch agents. Open apps can't be selected. Apps aren't counted as cleanable space |
+| **Leftovers** | Files named after apps that are no longer installed anywhere Spotlight can see, like a deleted app's preferences and caches |
+
+- Files are matched by bundle ID, so `com.example.App.helper` goes with `com.example.App`, but not if another installed app has the longer ID. Folders named after the app (`Application Support/Example`) are matched only when removing that app
+- A leftover is only listed when something shows it came from an app with windows (a container, saved window state, or window positions in its preferences), so command-line tools' files aren't mistaken for leftovers. Apple's own files are never listed
+- Removing apps needs **App Management** access, and removing containers needs **Full Disk Access**. The page says so when either is missing. Apps installed for all users (App Store, installers) are removed in Finder, and their leftovers can then be removed here
+
 ### Coming soon
 
-Android Studio · Package caches (npm, pnpm, Yarn, Bun, pip, uv, Cargo, Go, Docker) · Maintenance (run picked cleanups in one go, plus macOS upkeep) · Homebrew updates · Sparkle update leftovers · Uninstaller
+The **Roadmap** tab in the app lists what Stache doesn't clean yet: Apple Intelligence models, app updates and update leftovers, iPhone backups, installers in Downloads, old language versions, editor storage, JetBrains IDEs and more, each marked Next up, Planned, Idea or Limited by macOS.
 
 ## Safety
 
@@ -112,7 +176,7 @@ The same scanners power a small read-only CLI:
 
 ```sh
 make cli
-build/stache xcode      # or: homebrew, projects, ai-agents
+build/stache xcode      # or: android, homebrew, projects, package-caches, ai-agents, maintenance, uninstaller
 build/stache projects . # search this folder for build folders, like npkill
 ```
 

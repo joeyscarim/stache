@@ -216,25 +216,28 @@ public struct AIAgentsCleaner: Cleaner {
 
     // MARK: Caches and logs
 
+    public var claimedPaths: [URL] { Self.cachePlaces.map { path($0.relative) } }
+
+    typealias CachePlace = (title: String, subtitle: String, relative: String, symbol: String, safety: Safety)
+    static let cachePlaces: [CachePlace] = [
+        ("Claude Code shell snapshots", "Saved shell environments, recreated per session", ".claude/shell-snapshots", "terminal", .rebuilds),
+        ("Claude Code debug logs", "Logs written with --debug", ".claude/debug", "doc.text", .permanent),
+        ("Claude Code todo lists", "Task lists from past sessions", ".claude/todos", "checklist", .permanent),
+        ("Claude Code edit checkpoints", "File backups used to rewind edits in past sessions", ".claude/file-history", "clock.arrow.circlepath", .permanent),
+        ("Claude Code cache", "Changelog and model list, downloaded again", ".claude/cache", "arrow.down.circle", .rebuilds),
+        ("Claude Code logs", "MCP server and CLI logs", "Library/Caches/claude-cli-nodejs", "doc.text", .rebuilds),
+        ("Claude logs", "Logs from the Claude app", "Library/Logs/Claude", "doc.text", .permanent),
+        ("Claude virtual machine", "The Linux VM the Claude app downloads for agent tasks", "Library/Application Support/Claude/vm_bundles", "shippingbox", .redownloads),
+        ("T3 Code logs", "Server, desktop and provider logs", ".t3/userdata/logs", "doc.text", .permanent),
+        ("T3 Code caches", "Provider and pull request caches", ".t3/caches", "arrow.down.circle", .rebuilds),
+        ("Codex logs", "Logs from the Codex CLI", ".codex/log", "doc.text", .permanent),
+        ("Gemini CLI temporary files", "Per-project checkpoints and logs", ".gemini/tmp", "doc.text", .permanent),
+        ("OpenCode logs", "Logs from OpenCode", ".local/share/opencode/log", "doc.text", .permanent),
+        ("Cursor compile cache", "Compiled code cache", "Library/Caches/cursor-compile-cache", "hammer", .rebuilds),
+    ]
+
     func findCaches() -> [Candidate] {
-        typealias Place = (title: String, subtitle: String, relative: String, symbol: String, safety: Safety)
-        let places: [Place] = [
-            ("Claude Code shell snapshots", "Saved shell environments, recreated per session", ".claude/shell-snapshots", "terminal", .rebuilds),
-            ("Claude Code debug logs", "Logs written with --debug", ".claude/debug", "doc.text", .permanent),
-            ("Claude Code todo lists", "Task lists from past sessions", ".claude/todos", "checklist", .permanent),
-            ("Claude Code edit checkpoints", "File backups used to rewind edits in past sessions", ".claude/file-history", "clock.arrow.circlepath", .permanent),
-            ("Claude Code cache", "Changelog and model list, downloaded again", ".claude/cache", "arrow.down.circle", .rebuilds),
-            ("Claude Code logs", "MCP server and CLI logs", "Library/Caches/claude-cli-nodejs", "doc.text", .rebuilds),
-            ("Claude logs", "Logs from the Claude app", "Library/Logs/Claude", "doc.text", .permanent),
-            ("Claude virtual machine", "The Linux VM the Claude app downloads for agent tasks", "Library/Application Support/Claude/vm_bundles", "shippingbox", .redownloads),
-            ("T3 Code logs", "Server, desktop and provider logs", ".t3/userdata/logs", "doc.text", .permanent),
-            ("T3 Code caches", "Provider and pull request caches", ".t3/caches", "arrow.down.circle", .rebuilds),
-            ("Codex logs", "Logs from the Codex CLI", ".codex/log", "doc.text", .permanent),
-            ("Gemini CLI temporary files", "Per-project checkpoints and logs", ".gemini/tmp", "doc.text", .permanent),
-            ("OpenCode logs", "Logs from OpenCode", ".local/share/opencode/log", "doc.text", .permanent),
-            ("Cursor compile cache", "Compiled code cache", "Library/Caches/cursor-compile-cache", "hammer", .rebuilds),
-        ]
-        var candidates = places.compactMap { place -> Candidate? in
+        var candidates = Self.cachePlaces.compactMap { place -> Candidate? in
             let url = path(place.relative)
             guard LocalFiles.exists(url) else { return nil }
             return Candidate(CleanableItem(

@@ -8,11 +8,98 @@ struct SettingsView: View {
             Tab("General", systemImage: "gearshape") {
                 GeneralSettings()
             }
+            Tab("Appearance", systemImage: "paintpalette") {
+                AppearanceSettings()
+            }
             Tab("Projects", systemImage: "folder.badge.gearshape") {
                 ProjectFolderSettings()
             }
         }
         .frame(width: 500)
+    }
+}
+
+/// Light or dark mode, and the color theme.
+private struct AppearanceSettings: View {
+    @AppStorage(AppTheme.storageKey) private var themeID = AppTheme.default.rawValue
+    @AppStorage(AppAppearance.storageKey) private var appearanceID = AppAppearance.system.rawValue
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Picker("Mode:", selection: $appearanceID) {
+                ForEach(AppAppearance.allCases) { appearance in
+                    Text(appearance.title).tag(appearance.rawValue)
+                }
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Theme")
+                    .font(.headline)
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(AppTheme.allCases) { theme in
+                        ThemeSwatch(theme: theme, isSelected: theme.rawValue == themeID) {
+                            themeID = theme.rawValue
+                        }
+                    }
+                }
+            }
+        }
+        .padding(20)
+    }
+}
+
+/// A tiny Stache window in the theme's colors: a storage bar and a selected row.
+private struct ThemeSwatch: View {
+    let theme: AppTheme
+    let isSelected: Bool
+    let select: () -> Void
+
+    var body: some View {
+        Button(action: select) {
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 2) {
+                        Capsule().fill(.secondary.opacity(0.55)).frame(width: 46)
+                        Capsule().fill(theme.accent).frame(width: 22)
+                        Capsule().fill(theme.purgeable).frame(width: 8)
+                        Capsule().fill(.secondary.opacity(0.15))
+                    }
+                    .frame(height: 6)
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(theme.accent.opacity(0.85))
+                        .frame(width: 60, height: 7)
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(.secondary.opacity(0.25))
+                        .frame(width: 44, height: 7)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.background, in: .rect(cornerRadius: 8))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(isSelected ? theme.accent : Color.primary.opacity(0.12),
+                                      lineWidth: isSelected ? 2.5 : 0.5)
+                }
+
+                HStack(spacing: 4) {
+                    Text(theme.name)
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(theme.accent)
+                    }
+                }
+                .font(.callout)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(theme.name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

@@ -41,9 +41,10 @@ for category in cleaner.categories {
     let found = items.filter { $0.categoryID == category.id }.sorted { $0.usage.allocated > $1.usage.allocated }
     guard !found.isEmpty else { continue }
     let total = found.reduce(0) { $0 + $1.usage.allocated }
-    print("\n\(category.title) — \(bytes(total))")
+    let isTasks = found.allSatisfy(\.isTask)
+    print("\n\(category.title)" + (isTasks ? " (tasks the app can run)" : " — \(bytes(total))"))
     for item in found {
-        var line = "  " + pad(item.title, 34) + pad(item.subtitle ?? "", 40) + bytes(item.usage.allocated)
+        var line = "  " + pad(item.title, 34) + pad(item.subtitle ?? "", 40) + (item.isTask ? "" : bytes(item.usage.allocated))
         if item.usage.isMostlyShared { line += " (frees \(bytes(item.usage.reclaimable)))" }
         let badges = item.badges.map(\.text) + (item.disabledReason.map { [$0] } ?? [])
         if !badges.isEmpty { line += "  [" + badges.joined(separator: ", ") + "]" }

@@ -52,9 +52,10 @@ struct OverviewView: View {
 private struct StorageCard: View {
     let space: DiskSpace
     let cleanable: Int64
+    @Environment(\.appTheme) private var theme
 
     var body: some View {
-        let segments = StorageSegment.segments(for: space, cleanable: cleanable)
+        let segments = StorageSegment.segments(for: space, cleanable: cleanable, theme: theme)
         Card {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline) {
