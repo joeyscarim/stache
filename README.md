@@ -53,4 +53,4 @@ make run
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), except the Stache name and app icon, which are not covered by it.
