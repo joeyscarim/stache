@@ -1,17 +1,27 @@
 <div align="center">
   <img src="docs/app-icon.png" alt="Stache app icon" width="128">
   <h1>Stache</h1>
-  <p>Clean up everything your developer tools leave behind.</p>
+  <p>Mac app for cleaning caches, apps, and other crumbs</p>
 </div>
 
 ![Stache's Overview page, showing available disk space and how much each tool is holding](docs/screenshot.png)
 
 ## Features
 
-- **Overview**: your disk split into used, cleanable, purgeable and free, and how much each tool is holding.
-- **Developer**: Xcode, Android Studio, Homebrew, package caches, and build folders across your projects, like npkill for every language.
-- **AI**: Apple Intelligence's on-device models, and Claude Code, Codex and T3 Code sessions, caches and local models.
-- **Mac**: OnyX-style caches, logs and upkeep tasks, plus an uninstaller that takes an app's leftovers with it.
+- **Overview**
+  - Your disk split into used, cleanable, purgeable and free, and how much each tool is holding.
+- **Developer**
+  - **Xcode**: Derived Data, simulators, runtimes, device support, archives and caches.
+  - **Android Studio**: emulators, system images, SDK packages, Gradle caches and old Android Studio versions.
+  - **Homebrew**: the download cache, old versions, unneeded dependencies, and every formula and cask by size.
+  - **Projects**: `node_modules`, `target`, `.build`, `.venv` and other build folders across your code, like npkill for every language.
+  - **Package Caches**: npm, pnpm, Yarn, pip, uv, Cargo, Go, Maven, Docker and more.
+- **AI**
+  - **Apple Intelligence**: how much space macOS's on-device models take, and switches for Siri's menu items and writing buttons.
+  - **AI Agents**: Claude Code and Codex sessions, T3 Code worktrees, agent caches and local models.
+- **Mac**
+  - **Maintenance**: leftover app, browser and system caches, logs, crash reports, the Trash, and upkeep tasks like rebuilding Spotlight.
+  - **Uninstaller**: removes apps along with their preferences, caches and containers, and finds what deleted apps left behind.
 
 ## Install
 
