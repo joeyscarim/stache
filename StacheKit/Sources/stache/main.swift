@@ -15,6 +15,8 @@ case "help", "-h", "--help":
 case _ where arguments.contains("-h") || arguments.contains("--help"):
     // `stache maintenance run --help`, `stache scan -h`…
     status = Help.run([pages.contains(command) && command != "maintenance" ? "scan" : command])
+case "storage":
+    status = StorageCommand.run(arguments)
 case "overview":
     status = await OverviewCommand.run(arguments)
 case "scan":

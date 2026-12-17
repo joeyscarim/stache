@@ -31,9 +31,9 @@ enum ScanCommand {
 
         let total = result.items.reduce(DiskUsage.zero) { $0 + $1.usage }
         let count = result.items.count(where: { !$0.isTask })
-        print("\n" + Style.bold("Found \(bytes(total.allocated)) in \(count) \(count == 1 ? "item" : "items")")
+        out("\n" + Style.bold("Found \(bytes(total.allocated)) in \(count) \(count == 1 ? "item" : "items")")
               + Style.dim(" (frees \(bytes(total.reclaimable))) in \(seconds(since: start))"))
-        for notice in result.notices { print(Style.yellow("Note: ") + notice) }
+        for notice in result.notices { out(Style.yellow("Note: ") + notice) }
         return 0
     }
 
@@ -47,8 +47,8 @@ enum ScanCommand {
             guard !found.isEmpty else { continue }
             let total = found.reduce(0) { $0 + $1.usage.allocated }
             let isTasks = found.allSatisfy(\.isTask)
-            print("\n" + Style.bold(category.title) + Style.dim(isTasks ? " (tasks Stache can run)" : " — \(bytes(total))"))
-            for item in found { print(line(for: item)) }
+            out("\n" + Style.bold(category.title) + Style.dim(isTasks ? " (tasks Stache can run)" : " — \(bytes(total))"))
+            for item in found { out(line(for: item)) }
         }
     }
 
@@ -57,12 +57,23 @@ enum ScanCommand {
         item.usage.allocated == 0 && item.badges.contains { $0.text == "Size unknown" }
     }
 
-    static func line(for item: CleanableItem, indent: String = "  ") -> String {
-        var line = indent + pad(item.title, 34) + Style.dim(pad(item.subtitle ?? "", 40))
-            + (item.isTask ? "" : padLeft(sizeUnknown(item) ? "" : bytes(item.usage.allocated), 9))
-        if item.usage.isMostlyShared { line += Style.dim(" (frees \(bytes(item.usage.reclaimable)))") }
-        let badges = item.badges.map(\.text) + (item.disabledReason.map { [$0] } ?? [])
-        if !badges.isEmpty { line += "  " + Style.yellow("[" + badges.joined(separator: ", ") + "]") }
-        return line
+    /// One row: title, subtitle, size and badges. In a narrow terminal, the title and size
+    /// go on one line and the subtitle and badges on the next.
+    static func line(for item: CleanableItem) -> String {
+        let size = item.isTask || sizeUnknown(item) ? "" : bytes(item.usage.allocated)
+        let frees = item.usage.isMostlyShared ? Style.dim(" (frees \(bytes(item.usage.reclaimable)))") : ""
+        let badgeTexts = item.badges.map(\.text) + (item.disabledReason.map { [$0] } ?? [])
+        let badges = badgeTexts.isEmpty ? "" : Style.yellow("[" + badgeTexts.joined(separator: ", ") + "]")
+
+        guard Terminal.isNarrow else {
+            return "  " + pad(item.title, 34) + Style.dim(pad(item.subtitle ?? "", 40)) + padLeft(size, 9) + frees
+                + (badges.isEmpty ? "" : "  " + badges)
+        }
+        let width = Terminal.width
+        let first = size.isEmpty ? "  " + truncated(item.title, width - 2)
+                                  : "  " + pad(item.title, width - 2 - 10) + padLeft(size, 10)
+        let detail = [item.subtitle.map { Style.dim(truncated($0, width - 4)) }, frees.isEmpty ? nil : frees.trimmingCharacters(in: .whitespaces),
+                      badges.isEmpty ? nil : badges].compactMap(\.self)
+        return ([first] + detail.map { "    " + $0 }).joined(separator: "\n")
     }
 }

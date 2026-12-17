@@ -33,43 +33,46 @@ enum OverviewCommand {
         if let space = DiskSpace.current() {
             printStorage(space, cleanable: cleanable)
         } else {
-            print(Style.yellow("Couldn't read the disk's size."))
+            out(Style.yellow("Couldn't read the disk's size."))
         }
         printPages(pages, cleanable: cleanable, elapsed: seconds(since: start))
         printTrash(trash)
 
         let cleaned = Int64(appDefaults?.integer(forKey: "totalCleaned") ?? 0)
-        if cleaned > 0 { print("\n" + Style.dim("Cleaned with the Stache app so far: \(bytes(cleaned))")) }
+        if cleaned > 0 { out("\n" + Style.dim("Cleaned with the Stache app so far: \(bytes(cleaned))")) }
 
         let notices = pages.flatMap { page in page.notices.map { "\(page.cleaner.title): \($0)" } }
-        if !notices.isEmpty { print("") }
-        for notice in notices { print(Style.yellow("Note: ") + notice) }
+        if !notices.isEmpty { out("") }
+        for notice in notices { out(Style.yellow("Note: ") + notice) }
         return 0
     }
 
     // MARK: Storage
 
-    static func printStorage(_ space: DiskSpace, cleanable: Int64) {
+    /// The disk's size and how it's split. Without `cleanable` (from `stache storage`, which
+    /// doesn't scan), there's no Cleanable segment.
+    static func printStorage(_ space: DiskSpace, cleanable: Int64?) {
         let percent = Int((space.usedFraction * 100).rounded())
-        print(Style.bold(space.volumeName) + Style.dim("  \(bytes(space.total))"))
-        print("  " + Style.bold("\(bytes(space.available)) available") + Style.dim(" · \(percent)% used"))
+        out(Style.bold(space.volumeName) + Style.dim("  \(bytes(space.total))"))
+        out("  " + Style.bold("\(bytes(space.available)) available") + Style.dim(" · \(percent)% used"))
 
         // Used (less what Stache found), Cleanable, Purgeable, Free: the app's storage bar.
-        let shownCleanable = min(cleanable, space.used)
-        let segments: [(label: String, value: Int64, character: Character, color: (String) -> String)] = [
-            ("Used", space.used - shownCleanable, "█", Style.blue),
-            ("Cleanable", shownCleanable, "█", Style.green),
+        let shownCleanable = min(cleanable ?? 0, space.used)
+        typealias Segment = (label: String, value: Int64, character: Character, color: (String) -> String)
+        let cleanableSegment: [Segment] = cleanable == nil ? [] : [("Cleanable", shownCleanable, "█", Style.green)]
+        let segments: [Segment] = [("Used", space.used - shownCleanable, "█", Style.blue)] + cleanableSegment + [
             ("Purgeable", space.purgeable, "▒", Style.dim),
             ("Free", space.free, "░", Style.dim),
         ]
-        print("  " + bar(segments.map { ($0.value, $0.character, $0.color) }, total: space.total, width: 50))
+        out("  " + bar(segments.map { ($0.value, $0.character, $0.color) }, total: space.total,
+                         width: min(50, Terminal.width - 4)))
         for segment in segments {
-            print("  " + segment.color(String(segment.character)) + " " + pad(segment.label, 11)
+            out("  " + segment.color(String(segment.character)) + " " + pad(segment.label, 11)
                   + padLeft(bytes(segment.value), 9))
         }
-        if cleanable > 0 {
+        if shownCleanable > 0 {
             let after = space.available + shownCleanable
-            print("\n  Cleaning everything Stache found would take you to " + Style.bold("\(bytes(after)) available") + ".")
+            out("\n  Cleaning everything Stache found would take you to " + Style.bold("\(bytes(after)) available") + ".")
         }
     }
 
@@ -90,27 +93,31 @@ enum OverviewCommand {
     // MARK: Pages
 
     static func printPages(_ pages: [ScanResult], cleanable: Int64, elapsed: String) {
-        print("\n" + Style.bold("Ready to clean") + Style.dim(" — \(bytes(cleanable)) found in \(elapsed)"))
+        out("\n" + Style.bold("Ready to clean") + Style.dim(" — \(bytes(cleanable)) found in \(elapsed)"))
+        // Name, size and a bar; then the command for each page, if there's room for it.
+        let showsHints = Terminal.width >= 80
+        let barWidth = max(4, min(24, Terminal.width - 2 - 16 - 9 - 2 - 1))
         let largest = max(1, pages.map(\.reclaimable).max() ?? 1)
         for page in pages {
-            let width = page.reclaimable > 0 ? max(1, Int(Double(page.reclaimable) / Double(largest) * 24)) : 0
+            let width = page.reclaimable > 0 ? max(1, Int(Double(page.reclaimable) / Double(largest) * Double(barWidth))) : 0
             let size = page.reclaimable > 0 ? bytes(page.reclaimable) : "Nothing"
-            print("  " + pad(page.cleaner.title, 16) + padLeft(size, 9) + "  "
-                  + Style.green(String(repeating: "█", count: width)) + String(repeating: " ", count: 24 - width)
-                  + Style.dim("  stache scan \(page.cleaner.id)"))
+            out("  " + pad(page.cleaner.title, 16) + padLeft(size, 9) + "  "
+                  + Style.green(String(repeating: "█", count: width))
+                  + (showsHints ? String(repeating: " ", count: barWidth - width) + Style.dim("  stache scan \(page.cleaner.id)") : ""))
         }
+        if !showsHints { out(Style.dim("  Details: stache scan <page>")) }
     }
 
     static func printTrash(_ trash: DiskUsage?) {
-        print("")
+        out("")
         guard let trash else {
-            print(Style.bold("Trash") + Style.dim("  Size unknown: give \(PermissionHolder.name) Full Disk Access to see what's in it"))
+            out(Style.bold("Trash") + Style.dim("  Size unknown: give \(PermissionHolder.name) Full Disk Access to see what's in it"))
             return
         }
         if trash.allocated == 0 {
-            print(Style.bold("Trash") + Style.dim("  Empty"))
+            out(Style.bold("Trash") + Style.dim("  Empty"))
         } else {
-            print(Style.bold("Trash") + "  \(bytes(trash.allocated))" + Style.dim("  stache maintenance run --only trash"))
+            out(Style.bold("Trash") + "  \(bytes(trash.allocated))" + Style.dim("  stache maintenance run --only trash"))
         }
     }
 }

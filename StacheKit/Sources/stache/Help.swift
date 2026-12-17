@@ -4,11 +4,12 @@ import StacheKit
 enum Help {
     static func run(_ arguments: [String]) -> Int32 {
         switch arguments.first {
-        case nil: print(general)
-        case let page? where page != "maintenance" && Cleaners.all().contains(where: { $0.id == page }): print(scan)
-        case "overview"?: print(overview)
-        case "scan"?, "projects"?: print(scan)
-        case "maintenance"?: print(maintenance)
+        case nil: out(general)
+        case let page? where page != "maintenance" && Cleaners.all().contains(where: { $0.id == page }): out(scan)
+        case "overview"?: out(overview)
+        case "storage"?: out(storage)
+        case "scan"?, "projects"?: out(scan)
+        case "maintenance"?: out(maintenance)
         case let topic?:
             printError("There's no help for “\(topic)”. Try `stache help`, `stache help maintenance` or `stache help scan`.")
             return 64
@@ -25,6 +26,7 @@ enum Help {
           stache <command> [options]
 
         \(Style.bold("Commands"))
+          storage           Disk space: used, purgeable and free. Instant
           overview          Disk space, what every page found, and the Trash
           scan <page>       List what one page finds. Changes nothing
           maintenance run   Clean caches, logs and crash reports, and run upkeep tasks
@@ -34,31 +36,36 @@ enum Help {
         \(pages)
 
         \(Style.bold("Examples"))
+          stache storage
           stache overview
           stache xcode                      Same as stache scan xcode
           stache projects ~/code            Look for build folders in ~/code, like npkill
           stache maintenance run --dry-run  See what Maintenance would clean
           stache maintenance run --only dns --admin
 
-        Only `maintenance run` changes anything, and it asks first.
-        Run `stache help maintenance` for what it cleans and its options.
+        Only `maintenance run` changes anything, and it asks first. Run `stache help maintenance` for what it cleans and its options.
         """
     }
 
     static let overview = """
     \(Style.bold("Usage")): stache overview
 
-    Shows how full your disk is, how much each page found to clean, and the Trash,
-    like the Overview page in the app. Scans every page, which takes a few seconds.
-    Changes nothing.
+    Shows how full your disk is, how much each page found to clean, and the Trash, like the Overview page in the app. Scans every page, which takes a few seconds. Changes nothing.
+
+    The layout fits the terminal's width. Set COLUMNS to change it, like COLUMNS=120 stache overview.
+    """
+
+    static let storage = """
+    \(Style.bold("Usage")): stache storage
+
+    Shows how full your disk is: used, purgeable (space macOS frees on its own when it needs it) and free, like the top of stache overview. It doesn't scan, so it's instant. Run stache overview to see what's cleanable too.
     """
 
     static let scan = """
     \(Style.bold("Usage")): stache scan <page> [folder…]
            stache <page> [folder…]
 
-    Lists everything one page finds, grouped the way the app shows it. Changes nothing.
-    The projects page takes folders to search instead of the ones saved in the app:
+    Lists everything one page finds, grouped the way the app shows it. Changes nothing. The projects page takes folders to search instead of the ones saved in the app:
 
       stache projects .
     """
@@ -70,8 +77,7 @@ enum Help {
         \(Style.bold("Usage")): stache maintenance run [options]
                stache maintenance           List what the page finds
 
-        Cleans what the Maintenance page lists. Shows everything it will remove or run,
-        and asks before changing anything.
+        Cleans what the Maintenance page lists. Shows everything it will remove or run, and asks before changing anything.
 
         \(Style.bold("What to clean")) \(Style.dim("(* by default)"))
         \(things)
@@ -82,8 +88,7 @@ enum Help {
         \(Style.bold("Options"))
           --only <list>      Only these, like --only browsers,logs or --only dns
           --include <list>   Add to the defaults, like --include system-caches,trash
-          --admin            Include what needs an administrator password, like old system
-                             logs, snapshots, dns and spotlight. macOS asks for it
+          --admin            Include what needs an administrator password, like old system logs, snapshots, dns and spotlight. macOS asks for it
           -n, --dry-run      Show what would happen, and stop
           -y, --yes          Don't ask first
           --trash            Move files to the Trash (the default, unless the app is set to delete)

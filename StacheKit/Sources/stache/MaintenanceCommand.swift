@@ -120,31 +120,34 @@ enum MaintenanceCommand {
                 .sorted { $0.usage.allocated > $1.usage.allocated }
             guard !items.isEmpty else { continue }
             let total = items.reduce(0) { $0 + $1.usage.allocated }
-            print(Style.bold(category.title) + Style.dim(total > 0 ? " — \(bytes(total))" : ""))
-            for item in items { print(ScanCommand.line(for: item)) }
-            print("")
+            out(Style.bold(category.title) + Style.dim(total > 0 ? " — \(bytes(total))" : ""))
+            for item in items { out(ScanCommand.line(for: item)) }
+            out("")
         }
         if !removals.isEmpty {
             let size = usage.allocated > 0 ? " (\(bytes(usage.allocated)))" : ""
-            print(Style.bold(verb(for: removals, mode: mode).capitalizedFirst + size)
+            out(Style.bold(verb(for: removals, mode: mode).capitalizedFirst + size)
                   + Style.dim(usage.isMostlyShared ? ", which frees \(bytes(usage.reclaimable))" : ""))
         }
         if !tasks.isEmpty {
-            print(Style.bold("Run \(tasks.count == 1 ? "1 task" : "\(tasks.count) tasks")"))
+            out(Style.bold("Run \(tasks.count == 1 ? "1 task" : "\(tasks.count) tasks")"))
         }
         if !skipped.isEmpty {
-            print("\n" + Style.bold("Skipped"))
-            for (item, reason) in skipped { print("  " + pad(item.title, 34) + Style.yellow(reason)) }
+            out("\n" + Style.bold("Skipped"))
+            for (item, reason) in skipped {
+                out(Terminal.isNarrow ? "  \(item.title)\n    " + Style.yellow(reason)
+                                      : "  " + pad(item.title, 34) + Style.yellow(reason))
+            }
         }
-        if !notFound.isEmpty { print("\n" + Style.dim("Nothing to clean in: \(notFound.joined(separator: ", "))")) }
-        for notice in result.notices { print(Style.yellow("Note: ") + notice) }
+        if !notFound.isEmpty { out("\n" + Style.dim("Nothing to clean in: \(notFound.joined(separator: ", "))")) }
+        for notice in result.notices { out(Style.yellow("Note: ") + notice) }
 
         guard !targets.isEmpty else {
-            print(Style.green("Nothing to do."))
+            out(Style.green("Nothing to do."))
             return 0
         }
         if options.dryRun {
-            print("\n" + Style.dim("Dry run: nothing was changed."))
+            out("\n" + Style.dim("Dry run: nothing was changed."))
             return 0
         }
         if !options.assumeYes {
@@ -157,12 +160,12 @@ enum MaintenanceCommand {
                 .compactMap(\.self).joined(separator: " and ")
             print("\n\(question.capitalizedFirst)? [y/N] ", terminator: "")
             guard let answer = readLine()?.lowercased(), answer == "y" || answer == "yes" else {
-                print("Nothing was changed.")
+                out("Nothing was changed.")
                 return 0
             }
         }
         if targets.contains(where: \.action.needsAdministrator) {
-            print(Style.dim("macOS will ask for your password."))
+            out(Style.dim("macOS will ask for your password."))
         }
 
         // Files first, then commands like emptying the Trash (which takes what was just moved
@@ -177,21 +180,21 @@ enum MaintenanceCommand {
         }
         Progress.clear()
 
-        print("")
+        out("")
         if !cleaned.removedFiles.isEmpty {
             let emptiedTrash = cleaned.removed.contains { $0.categoryID == Category.heldSpace && $0.title == "Trash" }
             let inTrash = emptiedTrash ? 0 : cleaned.bytesInTrash
             if inTrash > 0 {
-                print(Style.green("✓") + " Moved \(bytes(inTrash)) to the Trash. Empty it to free the space"
+                out(Style.green("✓") + " Moved \(bytes(inTrash)) to the Trash. Empty it to free the space"
                       + Style.dim(" (stache maintenance run --only trash)") + ".")
             }
             let freed = cleaned.bytes - inTrash
-            if freed > 0 { print(Style.green("✓") + " Freed \(bytes(freed)).") }
-            if inTrash == 0 && freed == 0 { print(Style.green("✓") + " Removed \(cleaned.removedFiles.count) items.") }
+            if freed > 0 { out(Style.green("✓") + " Freed \(bytes(freed)).") }
+            if inTrash == 0 && freed == 0 { out(Style.green("✓") + " Removed \(cleaned.removedFiles.count) items.") }
         }
-        for task in cleaned.tasksRun { print(Style.green("✓") + " \(task.title)") }
+        for task in cleaned.tasksRun { out(Style.green("✓") + " \(task.title)") }
         for failure in cleaned.failures {
-            print(Style.red("✗") + " \(failure.item.title): \(failure.message)")
+            out(Style.red("✗") + " \(failure.item.title): \(failure.message)")
         }
         return cleaned.failures.isEmpty ? 0 : 1
     }
