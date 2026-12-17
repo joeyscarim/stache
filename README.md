@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/app-icon.png" alt="Stache app icon" width="128">
   <h1>Stache</h1>
-  <p>Mac app for cleaning caches, apps, and other crumbs</p>
+  <p>macOS cache and app cleaner</p>
 </div>
 
 ![Stache's Overview page, showing available disk space and how much each tool is holding](docs/screenshot.png)
