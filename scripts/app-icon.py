@@ -7,6 +7,8 @@ plus docs/app-icon.png for the README, with rsvg-convert (brew install librsvg).
 
     python3 scripts/app-icon.py            # flipped brow: a horseshoe stache
     python3 scripts/app-icon.py handlebar  # brow as is: tips curl up
+    python3 scripts/app-icon.py gif        # the cyclops glancing, blinking and twitching
+                                           # its stache: docs/app-icon.gif (needs ffmpeg)
 """
 
 import json
@@ -14,13 +16,15 @@ import math
 import random
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SVG_OUT = ROOT / "docs" / "app-icon.svg"
 ICONSET = ROOT / "Stache" / "Resources" / "Assets.xcassets" / "AppIcon.appiconset"
 
-STYLE = sys.argv[1] if len(sys.argv) > 1 else "horseshoe"
+GIF = "gif" in sys.argv[1:]
+STYLE = next((a for a in sys.argv[1:] if a != "gif"), "horseshoe")
 
 BG_TOP, BG_BOTTOM = "#335a8c", "#172a45"
 SKIN = "#dfb08a"
@@ -132,23 +136,50 @@ else:
     # under the nose.
     stache_tf = f"translate(512 612) scale({S} -{S}) translate(-512 -425)"
 
-face = f"""
+def eyelid(lid):
+    """The lid closing over the eye, 0 open to 1 shut: skin with a dark lash
+    line, its edge curved like the bottom of the eye."""
+    if lid <= 0:
+        return ""
+    # Open, the edge sits above the frame; shut, it runs just inside the eye's
+    # bottom (y 260), curving more as it comes down so it ends on the eye's curve.
+    apex = -380 + (254 + 380) * lid
+    ends = apex - 300 * lid
+    bend = 2 * apex - ends  # the control point that puts the curve's lowest point at apex
+    edge = f"M 160,{ends:.1f} Q 512,{bend:.1f} 864,{ends:.1f}"
+    return f"""
+    <clipPath id="eye"><circle cx="512" cy="-50" r="310"/></clipPath>
+    <g clip-path="url(#eye)">
+      <path d="M 160,-400 H 864 V {ends:.1f} Q 512,{bend:.1f} 160,{ends:.1f} Z" fill="{SKIN}"/>
+      <path d="{edge}" fill="none" stroke="{BROW[0]}" stroke-width="18" stroke-linecap="round"/>
+    </g>"""
+
+
+def face(look=0.0, lid=0.0, twitch=0.0):
+    """look runs from -1 (left) to 1 (right); twitch tilts the stache, in degrees."""
+    # The eye's visible part is its bottom, so a sideways glance also rides up the curve.
+    dx, dy = 96 * look, -26 * abs(look)
+    gaze = f' transform="translate({dx:.1f} {dy:.1f})"' if look else ""
+    tilt = f"rotate({twitch:.2f} 512 612) " if twitch else ""
+    return f"""
     <rect width="1024" height="1024" fill="url(#bg)"/>
     <!-- Head: runs off the top edge and flares out toward the bottom -->
     <path d="M 84,-20 L 940,-20 C 948,420 956,780 1044,1044
              L -20,1044 C 68,780 76,420 84,-20 Z" fill="{SKIN}"/>
     <!-- Eye, cut off by the top edge -->
     <circle cx="512" cy="-50" r="310" fill="#fff"/>
+    <g{gaze}>
     <circle cx="512" cy="16" r="174" fill="{IRIS}"/>
     <circle cx="512" cy="38" r="96" fill="{PUPIL}"/>
     <circle cx="548" cy="78" r="25" fill="#fff"/>
+    </g>{eyelid(lid)}
     <!-- Freckles -->
     <ellipse cx="250" cy="420" rx="15" ry="13" fill="{MOLE}"/>
     <ellipse cx="806" cy="830" rx="15" ry="13" fill="{MOLE}"/>
     <ellipse cx="844" cy="802" rx="10" ry="9" fill="{MOLE}"/>
     <ellipse cx="832" cy="860" rx="8" ry="7" fill="{MOLE}"/>
     <!-- Stache -->
-    <g transform="{stache_tf}">{brow}
+    <g transform="{tilt}{stache_tf}">{brow}
     </g>
     <!-- Nose: one flat, rounded wedge, drawn over the top of the stache -->
     <path d="M 512,284 C 532,284 542,302 550,330 L 600,474 C 610,504 594,518 562,518
@@ -156,7 +187,8 @@ face = f"""
           fill="{NOSE}"/>"""
 
 # macOS icon grid: an 824pt rounded square inside the 1024 canvas.
-svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+def icon_svg(face):
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="{BG_TOP}"/>
@@ -179,8 +211,50 @@ svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width=
 </svg>
 """
 
+
+def ease(a, b, t):
+    """0 before a, 1 after b, smooth in between."""
+    u = min(max((t - a) / (b - a), 0), 1)
+    return u * u * (3 - 2 * u)
+
+
+def frame(t):
+    """The pose at t seconds into the loop: a look left, a look right, a blink, then a stache twitch."""
+    look = -ease(1.0, 1.35, t) + 2 * ease(1.9, 2.4, t) - ease(3.0, 3.35, t)
+    lid = ease(4.0, 4.1, t) - ease(4.16, 4.32, t)
+    u = min(max((t - 4.9) / 0.6, 0), 1)
+    twitch = 4 * math.sin(4 * math.pi * u) * (1 - u)
+    return face(look, lid, twitch)
+
+
 SVG_OUT.parent.mkdir(parents=True, exist_ok=True)
-SVG_OUT.write_text(svg)
+
+if GIF:
+    SECONDS, FPS = 6, 20
+    GIF_OUT = ROOT / "docs" / "app-icon.gif"
+    with tempfile.TemporaryDirectory() as tmp:
+        for f in range(SECONDS * FPS):
+            frame_svg = Path(tmp) / f"{f:03d}.svg"
+            frame_svg.write_text(icon_svg(frame(f / FPS)))
+            subprocess.run(["rsvg-convert", "-w", "512", "-h", "512", "-o", str(Path(tmp) / f"{f:03d}.png"),
+                            str(frame_svg)], check=True)
+        # GIF transparency is all or nothing, so the soft drop shadow is left out
+        # and the corners outside the rounded square are fully transparent.
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS),
+                "-i", str(Path(tmp) / "%03d.png"),
+                "-filter_complex",
+                "[0:v]split[a][b];[a]palettegen=reserve_transparent=1:stats_mode=full[p];"
+                "[b][p]paletteuse=dither=none:alpha_threshold=128",
+                "-loop", "0", str(GIF_OUT),
+            ],
+            check=True,
+        )
+    print(f"Wrote {GIF_OUT.relative_to(ROOT)}")
+    sys.exit()
+
+SVG_OUT.write_text(icon_svg(face()))
 
 images = []
 for pt in (16, 32, 128, 256, 512):

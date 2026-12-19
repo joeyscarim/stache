@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/app-icon.png" alt="Stache app icon" width="128">
+  <img src="docs/app-icon.gif" alt="Stache's icon: a cyclops with a mustache, glancing around and blinking" width="128">
   <h1>Stache</h1>
   <p>macOS cache and app cleaner</p>
 </div>
