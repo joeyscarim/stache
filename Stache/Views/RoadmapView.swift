@@ -62,9 +62,9 @@ enum Roadmap {
         ]),
         RoadmapSection(title: "Mac", symbol: "macwindow", ideas: [
             RoadmapIdea(
-                title: "App updates and update leftovers",
-                summary: "Apps with updates waiting (Sparkle and Homebrew casks), and the update downloads they leave in Caches. Could grow the Uninstaller into an Apps page.",
-                symbol: "arrow.down.app", status: .next),
+                title: "Update downloads left behind",
+                summary: "Updates Sparkle apps downloaded but never installed, kept in each app's Caches folder. Maintenance › App Caches lists them inside each app's caches today; this would call them out.",
+                symbol: "arrow.down.app", status: .idea),
             RoadmapIdea(
                 title: "iPhone and iPad backups",
                 summary: "Old device backups in MobileSync, often tens of gigabytes each, with the device name and date.",

@@ -41,6 +41,12 @@ struct ContentView: View {
                 PlannedView(page: page)
             case .appleIntelligence:
                 AppleIntelligenceView(model: model.appleIntelligence)
+            case .appUpdates:
+                AppUpdatesView(model: model.appUpdates)
+            case .appStoreUpdates:
+                AppStoreUpdatesView(model: model.appStoreUpdates)
+            case .homebrewUpdates:
+                HomebrewUpdatesView(model: model.homebrewUpdates)
             case .roadmap:
                 RoadmapView()
             case nil:
@@ -78,6 +84,15 @@ private struct SidebarRow: View {
             SidebarLabel(title: planned.title, symbol: planned.symbol, isPlanned: true)
         case .appleIntelligence:
             SidebarLabel(title: "Apple Intelligence", symbol: "apple.intelligence")
+        case .appUpdates:
+            SidebarLabel(title: "App Updates", symbol: "arrow.down.app")
+                .badge(model.appUpdates.updateCount)
+        case .appStoreUpdates:
+            SidebarLabel(title: "App Store Updates", symbol: "bag")
+                .badge(model.appStoreUpdates.updateCount)
+        case .homebrewUpdates:
+            SidebarLabel(title: "Homebrew Updates", symbol: "mug")
+                .badge(model.homebrewUpdates.updateCount)
         case .overview, .roadmap:
             EmptyView()
         }

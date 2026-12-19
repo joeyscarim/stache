@@ -1,15 +1,15 @@
 import Foundation
 import StacheKit
 
-/// `stache scan <page> [folder…]`: lists what one page finds. Changes nothing.
+/// `stache scan <cleaner> [folder…]`: lists what one cleaner finds. Changes nothing.
 enum ScanCommand {
     static func run(_ arguments: [String]) async -> Int32 {
         guard let name = arguments.first else {
-            printError("Name a page to scan, like `stache scan xcode`. Pages: \(pageNames).")
+            printError("Name a cleaner, like `stache scan xcode`. Cleaners: \(cleanerNames).")
             return 64
         }
         guard var cleaner = Cleaners.all().first(where: { $0.id == name }) else {
-            printError("There's no page called “\(name)”. Pages: \(pageNames).")
+            printError("There's no cleaner called “\(name)”. Cleaners: \(cleanerNames).")
             return 64
         }
         // `stache scan projects .` searches the given folders instead of the saved ones.
@@ -19,7 +19,7 @@ enum ScanCommand {
         } else if arguments.count > 1 {
             printError(name == "maintenance"
                 ? "Unknown command “\(arguments[1])”. To clean, run `stache maintenance run`."
-                : "Only the projects page takes folders.")
+                : "Only the projects cleaner takes folders.")
             return 64
         }
 
@@ -37,7 +37,7 @@ enum ScanCommand {
         return 0
     }
 
-    static var pageNames: String { Cleaners.all().map(\.id).joined(separator: ", ") }
+    static var cleanerNames: String { Cleaners.all().map(\.id).joined(separator: ", ") }
 
     /// Every category with something in it, biggest items first.
     static func printItems(of result: ScanResult) {

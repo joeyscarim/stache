@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		976E5ADE1208E83754291656 /* StacheKit in Frameworks */ = {isa = PBXBuildFile; productRef = 550A3099458BC1C02F1406B6 /* StacheKit */; };
+		A1C1D000000000000000000F /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A1C1D0000000000000000010 /* Sparkle */; };
 		A1C1D0000000000000000006 /* StacheKit in Frameworks */ = {isa = PBXBuildFile; productRef = A1C1D0000000000000000007 /* StacheKit */; };
 		A1C1D000000000000000000C /* stache in Embed Command Line Tool */ = {isa = PBXBuildFile; fileRef = A1C1D0000000000000000002 /* stache */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -70,6 +71,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				976E5ADE1208E83754291656 /* StacheKit in Frameworks */,
+				A1C1D000000000000000000F /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -143,6 +145,7 @@
 			name = Stache;
 			packageProductDependencies = (
 				550A3099458BC1C02F1406B6 /* StacheKit */,
+				A1C1D0000000000000000010 /* Sparkle */,
 			);
 			productName = Stache;
 			productReference = FDE42B1A6F4F5823A85B963F /* Stache.app */;
@@ -198,6 +201,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				2F604042A445E914CE5BA299 /* XCLocalSwiftPackageReference "StacheKit" */,
+				A1C1D0000000000000000011 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 4A27DC81AF8DEC31B817C56D /* Products */;
@@ -518,6 +522,17 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		A1C1D0000000000000000011 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.11.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		550A3099458BC1C02F1406B6 /* StacheKit */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -526,6 +541,11 @@
 		A1C1D0000000000000000007 /* StacheKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = StacheKit;
+		};
+		A1C1D0000000000000000010 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1C1D0000000000000000011 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

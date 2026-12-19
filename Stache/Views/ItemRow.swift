@@ -14,10 +14,8 @@ struct ItemRow: View {
                 .labelsHidden()
                 .disabled(!item.isSelectable)
 
-            Image(systemName: item.symbol)
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .frame(width: 24)
+            icon
+                .frame(width: 28)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -61,6 +59,20 @@ struct ItemRow: View {
                     NSPasteboard.general.setString(url.path, forType: .string)
                 }
             }
+        }
+    }
+
+    /// Apps show their own icon, like Finder; everything else shows its symbol.
+    @ViewBuilder
+    private var icon: some View {
+        if let url = item.revealURL, url.pathExtension == "app" {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                .resizable()
+                .frame(width: 28, height: 28)
+        } else {
+            Image(systemName: item.symbol)
+                .font(.title3)
+                .foregroundStyle(.secondary)
         }
     }
 

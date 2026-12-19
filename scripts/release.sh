@@ -17,7 +17,7 @@ cd "$(dirname "$0")/.."
 NOTARY_PROFILE="${NOTARY_PROFILE:-stache-notary}"
 OUT="build/release"
 
-VERSION=$(xcodebuild -project Stache.xcodeproj -scheme Stache -configuration Release -showBuildSettings 2>/dev/null \
+VERSION=$(xcodebuild -project Stache.xcodeproj -scheme Stache -configuration Release -packageAuthorizationProvider netrc -showBuildSettings 2>/dev/null \
   | awk -F' = ' '/ MARKETING_VERSION /{ print $2; exit }')
 echo "→ Stache $VERSION"
 
@@ -26,7 +26,7 @@ mkdir -p "$OUT"
 
 echo "→ Archiving"
 xcodebuild archive -project Stache.xcodeproj -scheme Stache -configuration Release \
-  -archivePath "$OUT/Stache.xcarchive" -quiet
+  -archivePath "$OUT/Stache.xcarchive" -packageAuthorizationProvider netrc -quiet
 
 echo "→ Exporting with Developer ID"
 xcodebuild -exportArchive -archivePath "$OUT/Stache.xcarchive" \

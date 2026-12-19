@@ -28,7 +28,7 @@ struct CleanerView: View {
                 }
                 ToolbarItem {
                     if model.isScanning {
-                        ProgressView().controlSize(.small)
+                        ToolbarSpinner()
                     } else {
                         Button("Scan Again", systemImage: "arrow.clockwise") { model.scan() }
                             .keyboardShortcut("r")
