@@ -14,7 +14,8 @@ enum DebugSnapshot {
             try? await Task.sleep(for: .seconds(delay))
             if let selector = ProcessInfo.processInfo.environment["STACHE_SNAPSHOT_SELECT"] {
                 NotificationCenter.default.post(name: .debugSelect, object: selector)
-                try? await Task.sleep(for: .seconds(1))
+                // Checking for app updates reads feeds over the network, so give it longer.
+                try? await Task.sleep(for: .seconds(selector == "check" ? (environment["STACHE_SNAPSHOT_CHECK_WAIT"].flatMap(Double.init) ?? 5) : 1))
             }
             // The Settings window when STACHE_SNAPSHOT_SETTINGS opened it, else the main window.
             let wantsSettings = environment["STACHE_SNAPSHOT_SETTINGS"] != nil

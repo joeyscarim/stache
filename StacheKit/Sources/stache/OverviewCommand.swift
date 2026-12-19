@@ -13,7 +13,7 @@ enum OverviewCommand {
         let cleaners = Cleaners.all()
 
         // Scan every page at once, keeping the sidebar's order.
-        Progress.show("Scanning \(cleaners.count) pages…")
+        Progress.show("Scanning with \(cleaners.count) cleaners…")
         var results: [Int: ScanResult] = [:]
         await withTaskGroup(of: (Int, ScanResult).self) { group in
             for (index, cleaner) in cleaners.enumerated() {
@@ -105,7 +105,7 @@ enum OverviewCommand {
                   + Style.green(String(repeating: "█", count: width))
                   + (showsHints ? String(repeating: " ", count: barWidth - width) + Style.dim("  stache scan \(page.cleaner.id)") : ""))
         }
-        if !showsHints { out(Style.dim("  Details: stache scan <page>")) }
+        if !showsHints { out(Style.dim("  Details: stache scan <cleaner>")) }
     }
 
     static func printTrash(_ trash: DiskUsage?) {

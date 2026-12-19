@@ -21,6 +21,10 @@
   - **AI Agents**: Claude Code and Codex sessions, T3 Code worktrees, agent caches and local models.
 - **Mac**
   - **Maintenance**: leftover app, browser and system caches, logs, crash reports, the Trash, and upkeep tasks like rebuilding Spotlight.
+- **Apps**
+  - **App Updates**: which apps that update with Sparkle have a new version waiting, and installs them, checked against the developer's signature.
+  - **App Store Updates**: which apps from the Mac App Store have a newer version, with a button to update each in the App Store.
+  - **Homebrew Updates**: the apps and command-line tools Homebrew would upgrade, with a button for each or Update All.
   - **Uninstaller**: removes apps along with their preferences, caches and containers, and finds what deleted apps left behind.
 
 ## Install
@@ -33,8 +37,9 @@ Choose **Stache › Install Command Line Tool…** to add the `stache` command, 
 
 ```sh
 stache storage                # disk space right away
-stache overview               # disk space and what every page found
-stache xcode                  # list what one page finds
+stache overview               # disk space and what every cleaner found
+stache xcode                  # list what one cleaner finds
+stache updates                # apps and tools with an update waiting
 stache maintenance run        # clean caches, logs and crash reports
 ```
 

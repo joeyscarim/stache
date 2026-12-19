@@ -8,6 +8,9 @@ enum Page: Hashable, Identifiable {
     case cleaner(String)
     case planned(PlannedPage)
     case appleIntelligence
+    case appUpdates
+    case appStoreUpdates
+    case homebrewUpdates
     case roadmap
 
     var id: String {
@@ -16,6 +19,9 @@ enum Page: Hashable, Identifiable {
         case .cleaner(let id): id
         case .planned(let page): page.id
         case .appleIntelligence: "apple-intelligence"
+        case .appUpdates: "app-updates"
+        case .appStoreUpdates: "app-store-updates"
+        case .homebrewUpdates: "homebrew-updates"
         case .roadmap: "roadmap"
         }
     }
@@ -39,6 +45,9 @@ final class AppModel {
 
     let cleaners: [CleanerModel]
     let appleIntelligence = AppleIntelligenceModel()
+    let appUpdates = AppUpdatesModel()
+    let appStoreUpdates = AppStoreUpdatesModel()
+    let homebrewUpdates = HomebrewUpdatesModel()
     let commandLineTool = CommandLineToolModel()
     var selectedPage: Page? = .overview
 
@@ -96,16 +105,14 @@ final class AppModel {
         for cleaner in cleaners where !cleaner.isScanning { cleaner.scan() }
     }
 
-    static let planned: [PlannedPage] = [
-        PlannedPage(id: "sparkle", title: "Sparkle Updates", symbol: "sparkles",
-                    summary: "Update downloads that apps using Sparkle leave behind."),
-    ]
+    static let planned: [PlannedPage] = []
 
     /// Sidebar order. Cleaners and planned pages are placed by ID.
     private static let layout: [(title: String, ids: [String])] = [
         ("Developer", ["xcode", "android", "homebrew", "projects", "package-caches"]),
         ("AI", ["apple-intelligence", "ai-agents"]),
-        ("Mac", ["maintenance", "sparkle", "uninstaller"]),
+        ("Mac", ["maintenance"]),
+        ("Apps", ["app-updates", "app-store-updates", "homebrew-updates", "uninstaller"]),
     ]
 
     init(cleaners: [any Cleaner] = Cleaners.all()) {
@@ -127,6 +134,9 @@ final class AppModel {
         if id == Page.overview.id { return .overview }
         if id == Page.roadmap.id { return .roadmap }
         if id == Page.appleIntelligence.id { return .appleIntelligence }
+        if id == Page.appUpdates.id { return .appUpdates }
+        if id == Page.appStoreUpdates.id { return .appStoreUpdates }
+        if id == Page.homebrewUpdates.id { return .homebrewUpdates }
         if model(for: id) != nil { return .cleaner(id) }
         return Self.planned.first { $0.id == id }.map(Page.planned)
     }

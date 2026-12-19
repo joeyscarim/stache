@@ -19,6 +19,8 @@ case "storage":
     status = StorageCommand.run(arguments)
 case "overview":
     status = await OverviewCommand.run(arguments)
+case "updates":
+    status = await UpdatesCommand.run(arguments)
 case "scan":
     status = await ScanCommand.run(arguments)
 case "maintenance" where arguments.first == "run":

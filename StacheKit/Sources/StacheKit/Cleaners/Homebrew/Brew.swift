@@ -86,7 +86,7 @@ public struct Brew: HomebrewProviding {
                  arguments: ["HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ENV_HINTS=1", brew] + arguments)
     }
 
-    private func run(_ arguments: [String]) async throws -> Shell.Output {
+    func run(_ arguments: [String]) async throws -> Shell.Output {
         guard let executable else { throw BrewError.notInstalled }
         guard case .command(let env, let args) = Self.command(executable, arguments) else { fatalError() }
         let output = try await Shell.run(env, args)

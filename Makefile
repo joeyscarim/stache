@@ -4,7 +4,7 @@ help: ## Show available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{ printf "  make %-10s %s\n", $$1, $$2 }'
 
 build: ## Build a Debug copy of the app
-	@xcodebuild -project Stache.xcodeproj -scheme Stache -configuration Debug -derivedDataPath build/DerivedData build -quiet
+	@xcodebuild -project Stache.xcodeproj -scheme Stache -configuration Debug -derivedDataPath build/DerivedData -packageAuthorizationProvider netrc build -quiet
 
 run: build ## Build and open the app
 	@open build/DerivedData/Build/Products/Debug/Stache.app
