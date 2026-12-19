@@ -58,4 +58,4 @@ make run
 
 ## License
 
-[MIT](LICENSE), except the Stache name and app icon, which are not covered by it.
+[MIT](LICENSE), except the Stache name and app icon, which are not covered by it. The app includes [Sparkle](https://sparkle-project.org), under its own license, shown in the app's About window.

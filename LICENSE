@@ -29,3 +29,12 @@ Stache name or the app icon and its artwork (AppIcon in
 Stache/Resources/Assets.xcassets, docs/app-icon.png and docs/app-icon.svg).
 All rights to these are reserved. If you distribute a modified version, give
 it a different name and icon.
+
+---
+
+Third-party software
+
+The app includes Sparkle (https://sparkle-project.org), which it uses to
+install app updates. Sparkle is under the MIT license, with BSD and zlib
+licenses for some of its parts. Its full license is in
+Stache/Resources/Credits.html and in the app's About window.
