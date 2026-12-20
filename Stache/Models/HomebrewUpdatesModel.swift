@@ -2,8 +2,9 @@ import AppKit
 import Observation
 import StacheKit
 
-/// What the Homebrew Updates page shows: the apps and command-line tools `brew upgrade`
-/// would update, and upgrades in progress. Nothing is checked until asked.
+/// What `brew upgrade` would update, and upgrades in progress. Nothing is checked until asked.
+/// The Homebrew Updates page shows command-line tools and casks without an app (runtimes,
+/// SDKs, fonts); apps from casks are on All Apps, with every other app.
 @Observable
 final class HomebrewUpdatesModel {
     enum State: Equatable {
@@ -42,19 +43,37 @@ final class HomebrewUpdatesModel {
 
     // MARK: Lists
 
-    var apps: [BrewUpdate] { updates.filter { $0.kind == .cask } }
+    /// Casks that installed an app, which All Apps shows.
+    var apps: [BrewUpdate] { updates.filter { $0.kind == .cask && $0.appURL != nil } }
+    /// Casks with no app, like a JDK or an SDK.
+    var otherCasks: [BrewUpdate] { updates.filter { $0.kind == .cask && $0.appURL == nil } }
     var tools: [BrewUpdate] { updates.filter { $0.kind == .formula && !$0.isDependency } }
     var dependencies: [BrewUpdate] { updates.filter { $0.kind == .formula && $0.isDependency && !$0.isPinned } }
     /// Dependencies still waiting, for the note under the tools.
     var dependenciesLeft: [BrewUpdate] { dependencies.filter { states[$0.id] != .updated } }
 
-    /// What Update All upgrades: everything shown that brew can do on its own.
+    /// Everything brew can upgrade on its own right now: not pinned, no password, not already done.
     var upgradable: [BrewUpdate] {
-        (apps + tools).filter { !$0.isPinned && !$0.needsPassword && states[$0.id].map { !$0.isActive && $0 != .updated } ?? true }
+        (apps + otherCasks + tools).filter(canUpgrade)
     }
 
+    /// What the Homebrew Updates page's Update All upgrades: everything but apps.
+    var upgradableOnPage: [BrewUpdate] {
+        (otherCasks + tools).filter(canUpgrade)
+    }
+
+    private func canUpgrade(_ item: BrewUpdate) -> Bool {
+        !item.isPinned && !item.needsPassword && states[item.id].map { !$0.isActive && $0 != .updated } ?? true
+    }
+
+    /// Updates on the Homebrew Updates page, for its sidebar badge.
     var updateCount: Int {
-        (apps + tools).filter { !$0.isPinned && states[$0.id] != .updated }.count
+        (otherCasks + tools).filter { !$0.isPinned && states[$0.id] != .updated }.count
+    }
+
+    /// Updates for apps from casks, for All Apps.
+    var appUpdateCount: Int {
+        apps.filter { !$0.isPinned && states[$0.id] != .updated }.count
     }
 
     // MARK: Checking
@@ -86,18 +105,25 @@ final class HomebrewUpdatesModel {
 
     /// Installed casks that have an app, by the app's path. For the All Apps page.
     private(set) var caskApps: [String: BrewCask] = [:]
+    /// Casks whose app was deleted outside Homebrew, which Homebrew still lists.
+    private(set) var deletedCaskApps: [BrewCask] = []
 
     /// Reads Homebrew's records of installed casks. Quick, and makes no network requests.
     func findCaskApps() async {
         guard homebrew.isInstalled, let casks = try? await homebrew.caskApps() else {
             caskApps = [:]
+            deletedCaskApps = []
             return
         }
         var byPath: [String: BrewCask] = [:]
+        var deleted: [BrewCask] = []
         for cask in casks {
-            for url in cask.appPaths { byPath[url.standardizedFileURL.path] = cask }
+            let present = cask.appPaths.filter(LocalFiles.exists)
+            if present.isEmpty { deleted.append(cask) }
+            for url in present { byPath[url.standardizedFileURL.path] = cask }
         }
         caskApps = byPath
+        deletedCaskApps = deleted.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     /// The update `brew upgrade` would install for the cask that put this app here, if any.
@@ -131,9 +157,10 @@ final class HomebrewUpdatesModel {
         Task { await upgradeNext() }
     }
 
-    /// Every app and tool shown, then the dependencies nothing upgraded along the way.
+    /// Every tool and cask on the Homebrew Updates page, then the dependencies nothing upgraded
+    /// along the way. Apps are left for All Apps.
     func updateAll() {
-        update(upgradable)
+        update(upgradableOnPage)
         let dependencies = dependenciesLeft.filter { states[$0.id]?.isActive != true }
         guard !dependencies.isEmpty else { return }
         for item in dependencies { states[item.id] = .waiting }

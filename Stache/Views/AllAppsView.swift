@@ -21,6 +21,9 @@ struct AllAppsView: View {
     @State private var confirmingUpdate: [Entry] = []
     /// Why `brew uninstall --cask` didn't finish after an app was removed.
     @State private var brewProblem: String?
+    /// Waiting on the confirmation to clear Homebrew's records of deleted apps.
+    @State private var confirmingForget = false
+    @State private var isForgetting = false
 
     enum Filter: String, CaseIterable, Identifiable {
         case all, updates, unused
@@ -101,6 +104,12 @@ struct AllAppsView: View {
             } message: {
                 Text("Open apps quit, update and open again. An app with unsaved changes may ask you to save them first.")
             }
+            .confirmationDialog(forgetTitle, isPresented: $confirmingForget) {
+                Button("Remove from Homebrew") { Task { await forgetDeletedCasks() } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(forgetMessage)
+            }
             .alert("Homebrew Still Lists an App", isPresented: Binding(get: { brewProblem != nil }, set: { if !$0 { brewProblem = nil } })) {
                 Button("OK") { brewProblem = nil }
             } message: {
@@ -164,10 +173,17 @@ struct AllAppsView: View {
                     .padding(.vertical, 8)
                     .selectionDisabled()
             }
-            if let leftovers, filter == .all, search.isEmpty {
+            if filter == .all, search.isEmpty, leftovers != nil || !homebrew.deletedCaskApps.isEmpty {
                 Section {
-                    LeftoversRow(count: leftovers.count, size: leftovers.size) {
-                        model.selectedPage = .cleaner(UninstallerCleaner().id)
+                    if !homebrew.deletedCaskApps.isEmpty {
+                        DeletedCasksRow(casks: homebrew.deletedCaskApps, isWorking: isForgetting) {
+                            confirmingForget = true
+                        }
+                    }
+                    if let leftovers {
+                        LeftoversRow(count: leftovers.count, size: leftovers.size) {
+                            model.selectedPage = .cleaner(UninstallerCleaner().id)
+                        }
                     }
                 }
                 .selectionDisabled()
@@ -395,6 +411,32 @@ struct AllAppsView: View {
         if !problems.isEmpty {
             brewProblem = (problems + ["The apps themselves were removed."]).joined(separator: "\n\n")
         }
+    }
+
+    private var forgetTitle: String {
+        let casks = homebrew.deletedCaskApps
+        return casks.count == 1 ? "Remove \(casks[0].name) from Homebrew?" : "Remove \(casks.count) deleted apps from Homebrew?"
+    }
+
+    private var forgetMessage: String {
+        let commands = homebrew.deletedCaskApps.map { "brew uninstall --cask \($0.token)" }.formatted(.list(type: .and))
+        return "The apps are already gone. This runs \(commands), so brew list and brew upgrade stop counting them."
+    }
+
+    /// `brew uninstall --cask` for every cask whose app is gone, then scans the Homebrew page again.
+    private func forgetDeletedCasks() async {
+        isForgetting = true
+        defer { isForgetting = false }
+        var problems: [String] = []
+        for cask in homebrew.deletedCaskApps {
+            switch await homebrew.forget(cask) {
+            case .done: break
+            case .needsPassword: problems.append("brew uninstall --cask \(cask.token) needs your password. Run it in Terminal.")
+            case .failed(let message): problems.append("brew uninstall --cask \(cask.token) didn't finish: \(message)")
+            }
+        }
+        if !problems.isEmpty { brewProblem = problems.joined(separator: "\n\n") }
+        model.model(for: HomebrewCleaner().id)?.scan()
     }
 
     private func removeTitle(_ items: [CleanableItem]) -> String {
@@ -704,6 +746,37 @@ private struct AppRow: View {
         if let app = entry.sparkleApp { return sparkle.statuses[app.id] != nil }
         if let app = entry.storeApp { return store.statuses[app.id] != nil }
         return false
+    }
+}
+
+/// Apps installed with Homebrew and deleted outside it, which Homebrew still lists.
+private struct DeletedCasksRow: View {
+    let casks: [BrewCask]
+    let isWorking: Bool
+    let remove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "questionmark.app.dashed")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+                .frame(width: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(casks.count == 1 ? "Homebrew still lists 1 deleted app" : "Homebrew still lists \(casks.count) deleted apps")
+                Text(casks.map(\.name).formatted(.list(type: .and)) + " · brew upgrade keeps trying to update them")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 12)
+            if isWorking {
+                ProgressView().controlSize(.small)
+            } else {
+                Button("Remove from Homebrew…", action: remove)
+                    .controlSize(.small)
+            }
+        }
+        .padding(.vertical, 3)
     }
 }
 

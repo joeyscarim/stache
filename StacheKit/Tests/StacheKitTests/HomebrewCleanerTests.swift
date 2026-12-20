@@ -56,7 +56,7 @@ private struct FakeBrew: HomebrewProviding {
         #expect(wget.badges.map(\.text) == ["Update available"])
         #expect(byID["formula:zstd"]?.badges.map(\.text) == ["Needed by 1"])
         #expect(byID["unneeded:leftover"]?.categoryID == HomebrewCleaner.Category.unneeded)
-        #expect(byID["cask:ghostty"]?.badges.map(\.text) == ["App deleted"])
+        #expect(byID["cask:ghostty"]?.categoryID == HomebrewCleaner.Category.deletedApps)
         #expect(wget.action == .command(executable: "/usr/bin/env", arguments: [
             "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ENV_HINTS=1", "/opt/homebrew/bin/brew", "uninstall", "--formula", "wget"]))
     }

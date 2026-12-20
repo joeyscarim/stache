@@ -1,7 +1,7 @@
 import Foundation
 
-/// Homebrew's download cache, old versions, unneeded dependencies, and the
-/// formulae and casks you installed, with their sizes.
+/// Homebrew's download cache, old versions, unneeded dependencies, casks whose app was
+/// deleted, and the formulae and casks you installed, with their sizes.
 public struct HomebrewCleaner: Cleaner {
     public let id = "homebrew"
     public let title = "Homebrew"
@@ -9,6 +9,7 @@ public struct HomebrewCleaner: Cleaner {
     public let relatedApps: [RelatedApp] = []
 
     public enum Category {
+        public static let deletedApps = "deleted-apps"
         public static let cleanup = "cleanup"
         public static let unneeded = "unneeded"
         public static let formulae = "formulae"
@@ -16,6 +17,9 @@ public struct HomebrewCleaner: Cleaner {
     }
 
     public let categories = [
+        CleanCategory(id: Category.deletedApps, title: "Deleted Apps",
+                      summary: "Apps installed with Homebrew and since deleted outside it. Homebrew still lists them, and brew upgrade tries to update them. Removed with brew uninstall --cask.",
+                      symbol: "questionmark.app.dashed"),
         CleanCategory(id: Category.cleanup, title: "Cleanup",
                       summary: "Downloaded bottles and old versions Homebrew keeps around after upgrades.",
                       symbol: "sparkles"),
@@ -107,20 +111,18 @@ public struct HomebrewCleaner: Cleaner {
         }
 
         for cask in inventory.casks {
+            let apps = cask.appPaths.filter(LocalFiles.exists)
+            // The app is gone, so only Homebrew's record of it is left.
+            let isDeleted = !cask.appPaths.isEmpty && apps.isEmpty
             var badges: [Badge] = []
-            if cask.isOutdated {
+            if cask.isOutdated && !isDeleted {
                 badges.append(Self.updateBadge(latest: cask.latestVersion))
             }
-            let apps = cask.appPaths.filter(LocalFiles.exists)
-            if !cask.appPaths.isEmpty, apps.isEmpty {
-                badges.append(Badge("App deleted", tone: .good,
-                                    help: "The app is gone but Homebrew still lists it. Uninstalling tidies up the record."))
-            }
             candidates.append(Candidate(CleanableItem(
-                id: "cask:\(cask.token)", categoryID: Category.casks,
+                id: "cask:\(cask.token)", categoryID: isDeleted ? Category.deletedApps : Category.casks,
                 title: cask.name + (cask.installedVersion.map { " \($0)" } ?? ""),
                 subtitle: cask.summary ?? cask.token,
-                symbol: "macwindow", lastUsed: apps.compactMap(Self.lastOpened).max(),
+                symbol: isDeleted ? "questionmark.app.dashed" : "macwindow", lastUsed: apps.compactMap(Self.lastOpened).max(),
                 safety: .redownloads, badges: badges,
                 action: Brew.command(executable, ["uninstall", "--cask", cask.token])),
                 measure: [caskroom.appending(path: cask.token)] + apps))

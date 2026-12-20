@@ -2,10 +2,12 @@ import AppKit
 import StacheKit
 import SwiftUI
 
-/// Apps and command-line tools installed with Homebrew that have an update, and a button
-/// to run `brew upgrade` for each.
+/// Command-line tools and other packages installed with Homebrew that have an update, and a
+/// button to run `brew upgrade` for each. Apps from casks are updated on All Apps.
 struct HomebrewUpdatesView: View {
     let model: HomebrewUpdatesModel
+    /// Opens All Apps, where apps from casks are updated.
+    let showApps: () -> Void
     /// What's waiting on "Quit and Update", because an app is open.
     @State private var confirming: [BrewUpdate] = []
     @State private var confirmingAll = false
@@ -16,7 +18,7 @@ struct HomebrewUpdatesView: View {
                 ContentUnavailableView {
                     Label("Homebrew Isn't Installed", systemImage: "mug")
                 } description: {
-                    Text("Get it at brew.sh to install and update apps and command-line tools.")
+                    Text("Get it at brew.sh to install and update command-line tools and apps.")
                 }
             } else {
                 list
@@ -71,9 +73,7 @@ struct HomebrewUpdatesView: View {
             }
             if !model.apps.isEmpty {
                 Section("Apps") {
-                    ForEach(model.apps) { item in
-                        BrewUpdateRow(item: item, model: model, onUpdate: { update([item]) })
-                    }
+                    AppsElsewhereRow(apps: model.apps, onShow: showApps)
                 }
             }
             if !model.tools.isEmpty || !model.dependencies.isEmpty {
@@ -89,6 +89,13 @@ struct HomebrewUpdatesView: View {
                             .font(.callout)
                             .foregroundStyle(.secondary)
                             .help(model.dependenciesLeft.map(\.name).formatted(.list(type: .and)))
+                    }
+                }
+            }
+            if !model.otherCasks.isEmpty {
+                Section("Other Packages") {
+                    ForEach(model.otherCasks) { item in
+                        BrewUpdateRow(item: item, model: model, onUpdate: { update([item]) })
                     }
                 }
             }
@@ -124,7 +131,7 @@ struct HomebrewUpdatesView: View {
     }
 
     private func updateAll() {
-        let items = model.upgradable
+        let items = model.upgradableOnPage
         if items.contains(where: model.isRunning) {
             confirmingAll = true
             confirming = items
@@ -160,7 +167,7 @@ private struct Intro: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(headline)
                     .font(.headline)
-                Text("Checking runs brew update to refresh Homebrew's list of packages, then lists what brew upgrade would update. Apps that update themselves are on App Updates.")
+                Text("Checking runs brew update to refresh Homebrew's list of packages, then lists the command-line tools and other packages brew upgrade would update. Apps installed with Homebrew are on All Apps, with every other app.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -169,7 +176,7 @@ private struct Intro: View {
             if model.lastChecked == nil && !model.isChecking {
                 Button("Check for Updates") { model.checkForUpdates() }
                     .buttonStyle(.borderedProminent)
-            } else if model.upgradable.count + (model.dependenciesLeft.isEmpty ? 0 : 1) > 1 {
+            } else if model.upgradableOnPage.count + (model.dependenciesLeft.isEmpty ? 0 : 1) > 1 {
                 Button("Update All") { onUpdateAll() }
                     .buttonStyle(.borderedProminent)
                     .disabled(model.isChecking)
@@ -184,7 +191,38 @@ private struct Intro: View {
         if let checked = model.lastChecked {
             return "Checked at \(checked.formatted(date: .omitted, time: .shortened))"
         }
-        return "Apps and tools installed with Homebrew"
+        return "Tools and packages installed with Homebrew"
+    }
+}
+
+/// Apps from casks with updates, which All Apps updates alongside every other app.
+private struct AppsElsewhereRow: View {
+    let apps: [BrewUpdate]
+    let onShow: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: -10) {
+                ForEach(apps.prefix(3)) { item in
+                    if let url = item.appURL {
+                        Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                            .resizable()
+                            .frame(width: 32, height: 32)
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(apps.count == 1 ? "1 app has an update" : "\(apps.count) apps have updates")
+                Text(apps.map(\.title).formatted(.list(type: .and)) + " · Update them on All Apps")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 12)
+            Button("Show in All Apps", action: onShow)
+                .controlSize(.small)
+        }
+        .padding(.vertical, 3)
     }
 }
 

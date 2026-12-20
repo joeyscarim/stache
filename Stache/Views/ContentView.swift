@@ -48,7 +48,7 @@ struct ContentView: View {
             case .appStoreUpdates:
                 AppStoreUpdatesView(model: model.appStoreUpdates)
             case .homebrewUpdates:
-                HomebrewUpdatesView(model: model.homebrewUpdates)
+                HomebrewUpdatesView(model: model.homebrewUpdates) { model.selectedPage = .allApps }
             case .roadmap:
                 RoadmapView()
             case nil:
@@ -89,7 +89,7 @@ private struct SidebarRow: View {
         case .allApps:
             SidebarLabel(title: "All Apps", symbol: "square.grid.2x2")
                 .badge(model.appUpdates.updateCount + model.appStoreUpdates.updateCount
-                       + model.homebrewUpdates.apps.filter { $0.appURL != nil && !$0.isPinned }.count)
+                       + model.homebrewUpdates.appUpdateCount)
         case .appUpdates:
             SidebarLabel(title: "App Updates", symbol: "arrow.down.app")
                 .badge(model.appUpdates.updateCount)

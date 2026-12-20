@@ -13,7 +13,7 @@
 - **Developer**
   - **Xcode**: Derived Data, simulators, runtimes, device support, archives and caches.
   - **Android Studio**: emulators, system images, SDK packages, Gradle caches and old Android Studio versions.
-  - **Homebrew**: the download cache, old versions, unneeded dependencies, and every formula and cask by size.
+  - **Homebrew**: the download cache, old versions, unneeded dependencies, apps deleted outside Homebrew that it still lists, and every formula and cask by size.
   - **Projects**: `node_modules`, `target`, `.build`, `.venv` and other build folders across your code, like npkill for every language.
   - **Package Caches**: npm, pnpm, Yarn, pip, uv, Cargo, Go, Maven, Docker and more.
 - **AI**
@@ -25,7 +25,7 @@
   - **All Apps**: every app in one list, with its size and when you last opened it, an Update button when Homebrew, its own updater or the App Store has a new version, and uninstalling. A preview of merging the pages below.
   - **App Updates**: which apps that update with Sparkle have a new version waiting, and installs them, checked against the developer's signature.
   - **App Store Updates**: which apps from the Mac App Store have a newer version, with a button to update each in the App Store.
-  - **Homebrew Updates**: the apps and command-line tools Homebrew would upgrade, with a button for each or Update All.
+  - **Homebrew Updates**: the command-line tools and other packages (like a JDK or an SDK) Homebrew would upgrade, with a button for each or Update All. Apps from Homebrew update on All Apps.
   - **Uninstaller**: removes apps along with their preferences, caches and containers, and finds what deleted apps left behind.
 
 ## Install

@@ -145,7 +145,7 @@ enum UpdatesCommand {
         if dependencies > 0 {
             out(Style.dim("  and \(dependencies) \(dependencies == 1 ? "tool" : "tools") other tools need"))
         }
-        out("\n" + Style.dim("As of Homebrew's last update. Run brew update first for the latest, then brew upgrade, or use Homebrew Updates in the Stache app."))
+        out("\n" + Style.dim("As of Homebrew's last update. Run brew update first for the latest, then brew upgrade, or use All Apps and Homebrew Updates in the Stache app."))
     }
 
     /// Cask versions can carry a build after a comma: "17.0.21,17.70.111" shows as 17.0.21.
