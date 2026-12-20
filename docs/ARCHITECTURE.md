@@ -25,7 +25,7 @@ StacheDockTile/          The Dock tile plug-in, which keeps the chosen icon in t
 StacheKit/
   Sources/StacheKit/
     Core/                Shared by every cleaner (see below)
-    Cleaners/            One folder per cleaner: Xcode, Android, Homebrew, Projects, PackageCaches, AIAgents, Maintenance, Uninstaller
+    Cleaners/            One folder per cleaner: Xcode, Android, Homebrew, Projects, PackageCaches, AIAgents, Maintenance, Uninstaller (App Leftovers, and All Apps' apps)
     AppUpdates/          Finds Sparkle apps, reads their appcasts, compares versions like Sparkle; asks the App Store and brew what's newer
   Sources/stache/        The command-line tool: help, storage, overview, scan, updates, maintenance run
   Tests/StacheKitTests/  Swift Testing suites
@@ -43,7 +43,7 @@ A **cleaner** (`Cleaner` protocol) is one sidebar page. It has:
 - `claimedPaths`: what it lists from shared folders like `~/Library/Caches`, so the Maintenance page leaves those out (defaults to none)
 - `scan()`: an `AsyncStream<ScanEvent>` that sends each item as soon as its size is known, plus notices like "simctl isn't installed"
 
-A `CleanCategory` with `countsAsCleanable: false` (the Uninstaller's installed apps, Maintenance's upkeep tasks) is shown on its page but left out of the cleanable totals on the Overview and in the sidebar.
+A `CleanCategory` with `countsAsCleanable: false` (installed apps, Maintenance's upkeep tasks) is shown on its page but left out of the cleanable totals on the Overview and in the sidebar.
 
 An item with `isTask: true` is a job to run, not something to remove, like rebuilding the Launch Services database. Its `.command` action runs it, it has no size, it stays listed after it runs, and "Select All" skips it. The clean button reads "Run" when only tasks are selected. A task that needs root runs through `osascript … with administrator privileges`, so macOS asks for the password.
 
@@ -110,7 +110,7 @@ Streaming rows into a macOS `List` as they're found made AppKit log "Application
 | `ProjectsCleaner` | Build folders (`node_modules`, `target`, `.build`, `.venv`, …) inside the user's code folders | Files |
 | `PackageCachesCleaner` | npm, pnpm, Yarn, Bun, Deno, pip, uv, Poetry, Cargo, Go, Maven, Composer and other caches; Playwright and Cypress browsers; Docker | Files; `go clean -modcache`, `docker … prune` |
 | `MaintenanceCleaner` | App, browser and system caches and logs no other page lists, user and system crash reports, old system logs, the Trash, Time Machine local snapshots, upkeep tasks | Files; `rm` as root, Finder (`empty trash`), `tmutil`, `lsregister`, `qlmanage`, `atsutil`, `diskutil`, `dscacheutil`, `mdutil` |
-| `UninstallerCleaner` | Apps with their support files in `~/Library`, and leftovers from deleted apps | Files |
+| `UninstallerCleaner` | `.leftovers` (the App Leftovers page): files from deleted apps. `.apps` (no page, behind All Apps): installed apps with their support files in `~/Library` | Files |
 | `AIAgentsCleaner` | Claude Code and Codex conversations, T3 Code worktrees and scratch folders, agent caches and logs, Electron app caches, local models | Files; `git worktree remove` (refuses dirty worktrees) |
 
 Two rules worth knowing in `AIAgentsCleaner`:
@@ -121,7 +121,7 @@ Two rules worth knowing in `AndroidCleaner`:
 - **Running things are checked with `ps`.** A running emulator (`qemu-system-* -avd <name>`) can't be selected, and Gradle items get a "Gradle running" badge while a Gradle daemon is up (`AndroidProcesses`).
 - **Only old Android Studio versions are removed whole.** Each version keeps `AndroidStudio<version>` folders in Caches, Application Support and Logs. The newest per channel (stable, Preview) only has its caches (`studioCacheEntries`) and logs listed; its settings, plugins and `LocalHistory` are kept.
 
-How `UninstallerCleaner` decides what belongs to what:
+`UninstallerCleaner` runs in parts. `Cleaners.all()` has `.leftovers`, the App Leftovers page. `AppModel.appsCleaner` runs `.apps`, which measures each installed app and what removing it takes, for All Apps; it isn't in `Cleaners.all()`, so it has no page, isn't on the Overview and isn't a `stache` command. Tests use `.both`. How it decides what belongs to what:
 - **By bundle ID, longest match wins.** Each file in the `~/Library` folders it knows (`Preferences`, `Caches`, `Containers`, `Saved Application State`, …) is named after a bundle ID. `owner(of:installed:)` gives it to the installed app with the longest ID that equals it or is a dot-separated prefix of it, so `com.example.Chrome.canary` files never go with `com.example.Chrome`.
 - **Installed means anywhere Spotlight sees an app** (`mdfind`), not just the Applications folders. Without Spotlight, no leftovers are listed.
 - **Leftovers need evidence of an app** (`showsAnApp`): a container, saved window state, scripts folder, or AppKit window keys in its preferences. Apple's IDs are skipped.
@@ -136,7 +136,7 @@ Root-owned files in `MaintenanceCleaner`:
 `CleanableItem.isOlderVersion` marks an item that has a newer version of the same thing on disk (device support per platform, SDK packages per kind, Gradle wrapper versions, old Android Studio versions, old Homebrew kegs, pnpm stores, Playwright revisions, Cypress versions). **Select → Older Versions, Keep Newest** picks them.
 
 How `MaintenanceCleaner` avoids listing things twice:
-- **Other pages' paths are skipped.** `Cleaners.all()` passes it every other cleaner's `claimedPaths` (read at scan time), plus the Uninstaller's leftovers (`UninstallerCleaner.leftoverFiles()`). A folder that holds a claimed path is opened and its other entries listed instead, so `Caches/Google` gives Chrome to Browser Caches and leaves Android Studio's folders to the Android page.
+- **Other pages' paths are skipped.** `Cleaners.all()` passes it every other cleaner's `claimedPaths` (read at scan time), plus what App Leftovers lists (`UninstallerCleaner.leftoverFiles()`). A folder that holds a claimed path is opened and its other entries listed instead, so `Caches/Google` gives Chrome to Browser Caches and leaves Android Studio's folders to the Android page.
 - **Caches are sorted by name.** `com.apple.*` and a short list of Apple services go to System Caches, known browser folders to Browser Caches, everything else to App Caches, titled with the app Spotlight finds for its bundle ID. Running apps (from `ps`, mapped to bundle IDs through each `.app`'s Info.plist) can't be selected.
 
 `AppUpdates` (not a cleaner) backs Sparkle updates on All Apps and `stache updates`:
@@ -158,11 +158,11 @@ How `MaintenanceCleaner` avoids listing things twice:
 - **Tools you installed are listed; their dependencies are counted.** A formula not `installed_on_request` is only noted under the tools ("N tools other tools need also have updates"). Updating a tool updates what it needs, and Update All upgrades the remaining dependencies together at the end.
 - **Upgrading runs `brew upgrade --formula|--cask <name>`**, one at a time, with `HOMEBREW_NO_AUTO_UPDATE` since the check just updated. An open app is quit first (All Apps asks) and opened again after. Casks with a `pkg` or `installer` artifact need `sudo`, which can't ask for a password without a terminal, so those rows say so and offer Copy Command instead of Update; an upgrade that fails on `sudo` turns into the same. Pinned formulae show as pinned, with the `brew unpin` command. When the last queued upgrade finishes, the Homebrew page scans again, since upgrades change versions and leave old ones to clean up.
 
-The All Apps page (`AllAppsView`, app only) joins the above: every app's updates, whichever checker knows it, and the Uninstaller's app list. It adds no state of its own:
+The All Apps page (`AllAppsView`, app only) joins the above: every app's updates, whichever checker knows it, and every installed app. It adds no state of its own:
 
-- **Apps are listed first, measured later.** `UninstallerCleaner.installedApps()` reads only Info.plists, so the list shows straight away, with Spotlight's last-used date. Sizes and what removing takes come from the Uninstaller's scan as it measures each app; until then the row shows a spinner and can't be uninstalled. Everything is matched by the app's path.
+- **Apps are listed first, measured later.** `UninstallerCleaner.installedApps()` reads only Info.plists, so the list shows straight away, with Spotlight's last-used date. Sizes and what removing takes come from the apps scan (`UninstallerCleaner(.apps)`) as it measures each app; until then the row shows a spinner and can't be uninstalled. Everything is matched by the app's path.
 - **Updates come from whichever checker knows the app.** An app from a cask updates with `brew upgrade --cask` even when it has a Sparkle feed, so Homebrew's record stays right; casks that update themselves (`auto_updates`) aren't in `brew outdated`, so Sparkle handles those. Casks come from `HomebrewUpdates.caskApps()` (`brew info --json=v2 --installed --cask`, by the app's target path).
-- **Uninstalling is the Uninstaller's**, with its review sheet, borrowing that page's selection for the clean. An app from a cask is then `brew uninstall --cask`ed, so `brew list` and `brew upgrade` forget it: brew skips an app that's already gone and runs the cask's other uninstall steps. Not `--zap`, since Stache removed the app's files itself. If the app was kept in the review sheet, the cask is left alone.
+- **Uninstalling runs the apps cleaner**, with the review sheet, selecting just the apps being removed. An app from a cask is then `brew uninstall --cask`ed, so `brew list` and `brew upgrade` forget it: brew skips an app that's already gone and runs the cask's other uninstall steps. Not `--zap`, since Stache removed the app's files itself. If the app was kept in the review sheet, the cask is left alone.
 - **Casks whose app is gone are listed too.** An app deleted in Finder leaves its cask installed as far as Homebrew knows, so `brew upgrade` keeps trying to update it. All Apps shows a row for these, with Remove from Homebrew, and the Homebrew page lists them under Deleted Apps.
 
 `AppleIntelligence` (not a cleaner) backs the Apple Intelligence page:

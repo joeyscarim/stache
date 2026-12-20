@@ -40,6 +40,9 @@ final class AppModel {
     }
 
     let cleaners: [CleanerModel]
+    /// Installed apps and what removing each takes, for All Apps. Not a page of its own, so it's
+    /// not among `cleaners` and stays out of the Overview.
+    let appsCleaner: CleanerModel
     let appleIntelligence = AppleIntelligenceModel()
     let appUpdates = AppUpdatesModel()
     let appStoreUpdates = AppStoreUpdatesModel()
@@ -95,11 +98,11 @@ final class AppModel {
 
     /// Scans every page that hasn't been scanned yet. Scans only read, and take a couple of seconds.
     func scanEverythingIfNeeded() {
-        for cleaner in cleaners { cleaner.scanIfNeeded() }
+        for cleaner in cleaners + [appsCleaner] { cleaner.scanIfNeeded() }
     }
 
     func scanEverything() {
-        for cleaner in cleaners where !cleaner.isScanning { cleaner.scan() }
+        for cleaner in cleaners + [appsCleaner] where !cleaner.isScanning { cleaner.scan() }
     }
 
     static let planned: [PlannedPage] = []
@@ -109,12 +112,13 @@ final class AppModel {
         ("Developer", ["xcode", "android", "homebrew", "projects", "package-caches"]),
         ("AI", ["apple-intelligence", "ai-agents"]),
         ("Mac", ["maintenance"]),
-        ("Apps", ["all-apps", "uninstaller"]),
+        ("Apps", ["all-apps", "app-leftovers"]),
     ]
 
-    init(cleaners: [any Cleaner] = Cleaners.all()) {
+    init(cleaners: [any Cleaner] = Cleaners.all(), apps: any Cleaner = UninstallerCleaner(.apps)) {
         self.cleaners = cleaners.map(CleanerModel.init)
-        for model in self.cleaners {
+        self.appsCleaner = CleanerModel(cleaner: apps)
+        for model in self.cleaners + [appsCleaner] {
             model.onClean = { [weak self] result in self?.recordClean(result) }
         }
         // Upgrades change what the Homebrew page lists: new versions, and old ones left to clean up.

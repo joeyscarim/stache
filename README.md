@@ -22,8 +22,8 @@
 - **Mac**
   - **Maintenance**: leftover app, browser and system caches, logs, crash reports, the Trash, and upkeep tasks like rebuilding Spotlight.
 - **Apps**
-  - **All Apps**: every app in one list, with its size and when you last opened it, and uninstalling. Apps update from here too: Homebrew apps with brew, Sparkle apps installed in place (checked against the developer's signature), and App Store apps in the App Store.
-  - **Uninstaller**: removes apps along with their preferences, caches and containers, and finds what deleted apps left behind.
+  - **All Apps**: every app in one list, with its size and when you last opened it, and uninstalling with its preferences, caches and containers. Apps update from here too: Homebrew apps with brew, Sparkle apps installed in place (checked against the developer's signature), and App Store apps in the App Store.
+  - **App Leftovers**: settings, caches and containers that deleted apps left behind.
 
 ## Install
 

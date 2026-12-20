@@ -7,8 +7,9 @@ public enum Cleaners {
             XcodeCleaner(), AndroidCleaner(), HomebrewCleaner(), ProjectsCleaner(), PackageCachesCleaner(), AIAgentsCleaner(),
         ]
         // Maintenance lists what's left in ~/Library/Caches and ~/Library/Logs once the other
-        // pages (and the Uninstaller's leftovers) have taken theirs.
+        // pages (and App Leftovers) have taken theirs. Installed apps are measured
+        // by `UninstallerCleaner(.apps)`, which the app's All Apps page runs; it has no page of its own.
         let maintenance = MaintenanceCleaner(claimed: { pages.flatMap(\.claimedPaths) })
-        return pages + [maintenance, UninstallerCleaner()]
+        return pages + [maintenance, UninstallerCleaner(.leftovers)]
     }
 }

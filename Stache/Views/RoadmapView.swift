@@ -102,12 +102,6 @@ enum Roadmap {
                 summary: "Old screenshots and screen recordings piling up on the Desktop.",
                 symbol: "camera.viewfinder", status: .idea),
         ]),
-        RoadmapSection(title: "Apps", symbol: "square.grid.2x2", ideas: [
-            RoadmapIdea(
-                title: "One page for apps",
-                summary: "All Apps now updates every app. Next, move the Uninstaller's app list here too, leaving the Uninstaller to find what deleted apps left behind.",
-                symbol: "square.grid.2x2", status: .next),
-        ]),
         RoadmapSection(title: "Developer", symbol: "hammer", ideas: [
             RoadmapIdea(
                 title: "Old Xcode versions",

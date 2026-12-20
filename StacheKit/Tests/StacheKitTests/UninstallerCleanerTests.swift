@@ -10,9 +10,9 @@ import Testing
         var blocked: Set<String> = []
     }
 
-    private func cleaner(_ folder: TestFolder, _ fake: Fake = Fake()) -> UninstallerCleaner {
+    private func cleaner(_ folder: TestFolder, _ fake: Fake = Fake(), part: UninstallerCleaner.Part = .both) -> UninstallerCleaner {
         UninstallerCleaner(
-            home: folder.url, applicationFolders: [folder.url.appending(path: "Applications")],
+            part, home: folder.url, applicationFolders: [folder.url.appending(path: "Applications")],
             system: UninstallerCleaner.System(
                 installedBundleIDs: { fake.spotlight },
                 runningExecutables: { fake.running },
@@ -195,5 +195,27 @@ import Testing
         let app = try #require(items.first { $0.categoryID == UninstallerCleaner.Category.apps })
         guard case .files(let urls) = app.action else { return }
         #expect(urls.count == 10)
+    }
+
+    @Test func eachPartListsOnlyItsOwnCategory() async throws {
+        let folder = try TestFolder()
+        try app(folder, "Notes", id: "com.example.Notes")
+        // A deleted app: saved windows prove it was an app.
+        try folder.file("Library/Saved Application State/com.gone.Editor.savedState/windows.plist")
+
+        let apps = cleaner(folder, part: .apps)
+        let appItems = await scan(apps).items
+        #expect(apps.id == "apps")
+        #expect(apps.categories.map(\.id) == [UninstallerCleaner.Category.apps])
+        #expect(appItems.map(\.title) == ["Notes"])
+
+        let leftovers = cleaner(folder, part: .leftovers)
+        let leftoverItems = await scan(leftovers).items
+        #expect(leftovers.id == "app-leftovers")
+        #expect(leftovers.categories.map(\.id) == [UninstallerCleaner.Category.leftovers])
+        #expect(leftoverItems.map(\.title) == ["Editor"])
+        #expect(leftoverItems.allSatisfy { $0.categoryID == UninstallerCleaner.Category.leftovers })
+        #expect(!leftovers.allowedRoots.contains(folder.url.appending(path: "Applications")),
+                "App Leftovers never removes apps")
     }
 }

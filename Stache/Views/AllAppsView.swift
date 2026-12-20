@@ -4,8 +4,8 @@ import SwiftUI
 
 /// One page for every app: browse them, update the ones with an update (from Homebrew, the
 /// app's Sparkle feed or the App Store), and uninstall the ones you don't use. Apps are listed
-/// straight from their Info.plists; sizes fill in as the Uninstaller's scan measures them.
-/// Shares the Uninstaller's state with its page, and Homebrew's with the Homebrew page.
+/// straight from their Info.plists; sizes fill in as `UninstallerCleaner(.apps)` measures them.
+/// Shares Homebrew's state with the Homebrew page, and points to App Leftovers for deleted apps.
 struct AllAppsView: View {
     let model: AppModel
     @AppStorage("removalMode") private var removalMode: RemovalMode = .trash
@@ -49,7 +49,8 @@ struct AllAppsView: View {
         }
     }
 
-    private var uninstaller: CleanerModel? { model.model(for: UninstallerCleaner().id) }
+    private var appsCleaner: CleanerModel { model.appsCleaner }
+    private var leftoversCleaner: CleanerModel? { model.model(for: UninstallerCleaner(.leftovers).id) }
     private var sparkle: AppUpdatesModel { model.appUpdates }
     private var store: AppStoreUpdatesModel { model.appStoreUpdates }
     private var homebrew: HomebrewUpdatesModel { model.homebrewUpdates }
@@ -116,7 +117,8 @@ struct AllAppsView: View {
                 Text(brewProblem ?? "")
             }
             .task {
-                uninstaller?.scanIfNeeded()
+                appsCleaner.scanIfNeeded()
+                leftoversCleaner?.scanIfNeeded()
                 await listApps()
                 await homebrew.findCaskApps()
                 await sparkle.findAppsIfNeeded()
@@ -182,7 +184,7 @@ struct AllAppsView: View {
                     }
                     if let leftovers {
                         LeftoversRow(count: leftovers.count, size: leftovers.size) {
-                            model.selectedPage = .cleaner(UninstallerCleaner().id)
+                            model.selectedPage = .cleaner(UninstallerCleaner(.leftovers).id)
                         }
                     }
                 }
@@ -190,7 +192,7 @@ struct AllAppsView: View {
             }
         }
         .listStyle(.inset)
-        .disabled(uninstaller?.isCleaning == true)
+        .disabled(appsCleaner.isCleaning)
         .contextMenu(forSelectionType: String.self) { ids in
             let picked = entries.filter { ids.contains($0.id) }
             if picked.count == 1, let entry = picked.first {
@@ -232,12 +234,12 @@ struct AllAppsView: View {
         var lastUsed: Date?
     }
 
-    /// An installed app, with its size and what removing it takes once the Uninstaller has
+    /// An installed app, with its size and what removing it takes once the apps scan has
     /// measured it, and what the update checkers know about it.
     struct Entry: Identifiable {
         var app: UninstallerCleaner.InstalledApp
         var lastUsed: Date?
-        /// Nil until the Uninstaller's scan has measured the app.
+        /// Nil until the apps scan has measured the app.
         var item: CleanableItem?
         var sparkleApp: SparkleApp?
         var storeApp: AppStoreApp?
@@ -250,14 +252,14 @@ struct AllAppsView: View {
     }
 
     private func listApps() async {
-        let cleaner = UninstallerCleaner()
+        let cleaner = UninstallerCleaner(.apps)
         listed = await Task.detached(priority: .userInitiated) {
             cleaner.installedApps().map { Listed(app: $0, lastUsed: Spotlight.lastUsed($0.url)) }
         }.value
     }
 
     private var entries: [Entry] {
-        let items = Dictionary((uninstaller?.items ?? []).filter { $0.categoryID == UninstallerCleaner.Category.apps }
+        let items = Dictionary(appsCleaner.items.filter { $0.categoryID == UninstallerCleaner.Category.apps }
             .map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let sparkleApps = Dictionary(sparkle.apps.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let storeApps = Dictionary(store.apps.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -269,8 +271,8 @@ struct AllAppsView: View {
         }
     }
 
-    /// True while the Uninstaller is still measuring apps.
-    private var isMeasuring: Bool { uninstaller?.hasScanned != true }
+    /// True while the apps scan is still measuring apps.
+    private var isMeasuring: Bool { !appsCleaner.hasScanned }
 
     private var shownEntries: [Entry] {
         let cutoff = Calendar.current.date(byAdding: .month, value: -6, to: .now) ?? .distantPast
@@ -314,7 +316,7 @@ struct AllAppsView: View {
     }
 
     private var leftovers: (count: Int, size: Int64)? {
-        guard let items = uninstaller?.items.filter({ $0.categoryID == UninstallerCleaner.Category.leftovers }),
+        guard let items = leftoversCleaner?.items.filter({ $0.categoryID == UninstallerCleaner.Category.leftovers }),
               !items.isEmpty else { return nil }
         return (items.count, items.reduce(0) { $0 + $1.usage.allocated })
     }
@@ -378,15 +380,12 @@ struct AllAppsView: View {
     // MARK: Uninstalling
 
     private func uninstall(_ items: [CleanableItem], keeping: [String: Set<URL>], sizes: [URL: DiskUsage]) async {
-        guard let uninstaller else { return }
-        // Borrow the Uninstaller page's selection, then put back what's still there.
-        let previous = uninstaller.selection
-        uninstaller.selection = Set(items.map(\.id))
-        await uninstaller.cleanSelected(mode: removalMode, keeping: keeping, sizes: sizes)
+        // The apps cleaner has no page, so its selection is only ever what's being removed.
+        appsCleaner.selection = Set(items.map(\.id))
+        await appsCleaner.cleanSelected(mode: removalMode, keeping: keeping, sizes: sizes)
+        appsCleaner.selection = []
         await forgetCasks(of: items)
-        let remaining = Set(uninstaller.items.map(\.id))
-        uninstaller.selection = previous.intersection(remaining)
-        selection = selection.intersection(remaining)
+        selection = selection.intersection(Set(appsCleaner.items.map(\.id)))
         await listApps()
         await sparkle.findApps()
         await store.findApps()
@@ -821,7 +820,7 @@ private struct DeletedCasksRow: View {
     }
 }
 
-/// Files left by apps that are gone, which the Uninstaller page lists.
+/// Files left by apps that are gone, which the App Leftovers page lists.
 private struct LeftoversRow: View {
     let count: Int
     let size: Int64

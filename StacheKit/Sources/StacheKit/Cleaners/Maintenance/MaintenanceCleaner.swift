@@ -52,7 +52,7 @@ public struct MaintenanceCleaner: Cleaner {
         public var installedApps: @Sendable () async -> [String: URL]?
         /// Bundle IDs of running apps.
         public var runningApps: @Sendable () async -> Set<String>
-        /// Files the Uninstaller lists as leftovers of deleted apps.
+        /// Files App Leftovers lists from deleted apps.
         public var uninstallerLeftovers: @Sendable () async -> [URL]
         /// Dates of Time Machine's local snapshots of the startup disk.
         public var localSnapshots: @Sendable () async -> [Date]

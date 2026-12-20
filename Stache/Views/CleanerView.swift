@@ -179,12 +179,6 @@ struct CleanerView<Header: View>: View {
             lines.append("Restart your Mac afterwards to finish clearing font caches.")
         }
 
-        // Installed apps (on the Uninstaller page) take their data with them.
-        let notClutter = Set(model.cleaner.categories.filter { !$0.countsAsCleanable }.map(\.id))
-        if items.contains(where: { notClutter.contains($0.categoryID) }) {
-            lines.append("Apps are removed along with their settings, caches and saved data.")
-        }
-
         let permanent = items.filter { $0.safety == .permanent }
         if !permanent.isEmpty {
             let names = permanent.prefix(3).map(\.title).joined(separator: ", ")

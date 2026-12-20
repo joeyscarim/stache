@@ -4,22 +4,63 @@ import Foundation
 /// Removes apps together with their settings, caches and support files, and finds
 /// files left behind by apps that are no longer installed.
 ///
+/// It runs in two parts: `.apps` measures installed apps for the All Apps page, and
+/// `.leftovers` is the App Leftovers page. `.both` does everything in one scan.
+///
 /// Files are matched to apps by bundle ID: `~/Library/Caches/com.example.App` belongs to
 /// the app `com.example.App`, and so does `com.example.App.helper`, unless another
 /// installed app has the longer ID. Folders named after the app (`Application Support/Example`)
 /// are matched too, but only when removing that app, never as leftovers.
 public struct UninstallerCleaner: Cleaner {
-    public let id = "uninstaller"
-    public let title = "Uninstaller"
-    public let symbol = "xmark.bin"
+    public enum Part: Sendable {
+        /// Installed apps, each with what removing it takes. Not clutter, so not counted as cleanable.
+        case apps
+        /// Files from apps that are no longer installed.
+        case leftovers
+        case both
+    }
+
+    public let part: Part
     public let relatedApps: [RelatedApp] = []
+
+    public var id: String {
+        switch part {
+        case .apps: "apps"
+        case .leftovers: "app-leftovers"
+        case .both: "uninstaller"
+        }
+    }
+
+    public var title: String {
+        switch part {
+        case .apps: "Apps"
+        case .leftovers: "App Leftovers"
+        case .both: "Uninstaller"
+        }
+    }
+
+    public var symbol: String {
+        switch part {
+        case .apps: "app.dashed"
+        case .leftovers: "questionmark.folder"
+        case .both: "xmark.bin"
+        }
+    }
 
     public enum Category {
         public static let apps = "apps"
         public static let leftovers = "leftovers"
     }
 
-    public let categories = [
+    public var categories: [CleanCategory] {
+        switch part {
+        case .apps: Self.allCategories.filter { $0.id == Category.apps }
+        case .leftovers: Self.allCategories.filter { $0.id == Category.leftovers }
+        case .both: Self.allCategories
+        }
+    }
+
+    static let allCategories = [
         CleanCategory(id: Category.apps, title: "Apps",
                       summary: "Each app is removed with its settings, caches and support files. Apps aren't counted as cleanable space.",
                       symbol: "app.dashed", countsAsCleanable: false),
@@ -71,8 +112,9 @@ public struct UninstallerCleaner: Cleaner {
 
     /// - Parameters:
     ///   - applicationFolders: Where apps are listed from. Defaults to `/Applications` and `~/Applications`.
-    public init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
+    public init(_ part: Part = .both, home: URL = FileManager.default.homeDirectoryForCurrentUser,
                 applicationFolders: [URL]? = nil, system: System? = nil) {
+        self.part = part
         self.home = home
         self.applicationFolders = applicationFolders ?? [URL(fileURLWithPath: "/Applications"), home.appending(path: "Applications")]
         self.system = system ?? .live(home: home)
@@ -84,7 +126,7 @@ public struct UninstallerCleaner: Cleaner {
     static let alwaysInstalled: Set<String> = ["com.joeyscarim.stache"]
 
     public var allowedRoots: [URL] {
-        applicationFolders + Self.locations.map { library.appending(path: $0.folder) }
+        (part == .leftovers ? [] : applicationFolders) + Self.locations.map { library.appending(path: $0.folder) }
     }
 
     public func scan() -> AsyncStream<ScanEvent> {
@@ -217,7 +259,7 @@ public struct UninstallerCleaner: Cleaner {
         var needsAppManagement = false
         var candidates: [Candidate] = []
         let claimed = entriesByOwner(entries, installed: installed)
-        for app in apps {
+        for app in apps where part != .leftovers {
             let related = claimed[app.bundleID, default: []] + entriesByName(entries, app: app)
             let files = removable(related)
             var disabled: String?
@@ -227,7 +269,7 @@ public struct UninstallerCleaner: Cleaner {
                 disabled = "Open. Quit it first."
             } else if !system.canModify(app.url) {
                 if Self.isOwnedByRoot(app.url) {
-                    disabled = "Installed for all users. Move it to the Trash in Finder, then remove its leftovers here."
+                    disabled = "Installed for all users. Move it to the Trash in Finder, then remove its leftovers on App Leftovers."
                 } else {
                     disabled = "Needs App Management access to remove apps."
                     needsAppManagement = true
@@ -248,7 +290,9 @@ public struct UninstallerCleaner: Cleaner {
         }
 
         // Leftovers
-        if spotlight == nil {
+        if part == .apps {
+            // Left to the App Leftovers page.
+        } else if spotlight == nil {
             notices.append("Spotlight isn't available, so leftovers from deleted apps weren't checked.")
         } else {
             candidates += leftovers(entries, installed: installed, removable: removable)

@@ -152,7 +152,7 @@ struct ScanResult: Sendable {
     var notices: [String]
 
     /// What removing everything found would free. Categories that aren't clutter,
-    /// like installed apps on the Uninstaller page, are left out, as on the Overview.
+    /// like Maintenance's upkeep tasks, are left out, as on the Overview.
     var reclaimable: Int64 {
         let counted = Set(cleaner.categories.filter(\.countsAsCleanable).map(\.id))
         return items.filter { counted.contains($0.categoryID) }.reduce(0) { $0 + $1.usage.reclaimable }
