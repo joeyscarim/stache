@@ -278,7 +278,7 @@ private struct AppUpdateRow: View {
     }
 }
 
-private struct InstallProgress: View {
+struct InstallProgress: View {
     let state: AppUpdatesModel.InstallState
 
     var body: some View {

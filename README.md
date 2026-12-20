@@ -22,6 +22,7 @@
 - **Mac**
   - **Maintenance**: leftover app, browser and system caches, logs, crash reports, the Trash, and upkeep tasks like rebuilding Spotlight.
 - **Apps**
+  - **All Apps**: every app in one list, with its size and when you last opened it, an Update button when Homebrew, its own updater or the App Store has a new version, and uninstalling. A preview of merging the pages below.
   - **App Updates**: which apps that update with Sparkle have a new version waiting, and installs them, checked against the developer's signature.
   - **App Store Updates**: which apps from the Mac App Store have a newer version, with a button to update each in the App Store.
   - **Homebrew Updates**: the apps and command-line tools Homebrew would upgrade, with a button for each or Update All.

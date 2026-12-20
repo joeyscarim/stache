@@ -8,6 +8,7 @@ enum Page: Hashable, Identifiable {
     case cleaner(String)
     case planned(PlannedPage)
     case appleIntelligence
+    case allApps
     case appUpdates
     case appStoreUpdates
     case homebrewUpdates
@@ -19,6 +20,7 @@ enum Page: Hashable, Identifiable {
         case .cleaner(let id): id
         case .planned(let page): page.id
         case .appleIntelligence: "apple-intelligence"
+        case .allApps: "all-apps"
         case .appUpdates: "app-updates"
         case .appStoreUpdates: "app-store-updates"
         case .homebrewUpdates: "homebrew-updates"
@@ -113,7 +115,7 @@ final class AppModel {
         ("Developer", ["xcode", "android", "homebrew", "projects", "package-caches"]),
         ("AI", ["apple-intelligence", "ai-agents"]),
         ("Mac", ["maintenance"]),
-        ("Apps", ["app-updates", "app-store-updates", "homebrew-updates", "uninstaller"]),
+        ("Apps", ["all-apps", "app-updates", "app-store-updates", "homebrew-updates", "uninstaller"]),
     ]
 
     init(cleaners: [any Cleaner] = Cleaners.all()) {
@@ -135,6 +137,7 @@ final class AppModel {
         if id == Page.overview.id { return .overview }
         if id == Page.roadmap.id { return .roadmap }
         if id == Page.appleIntelligence.id { return .appleIntelligence }
+        if id == Page.allApps.id { return .allApps }
         if id == Page.appUpdates.id { return .appUpdates }
         if id == Page.appStoreUpdates.id { return .appStoreUpdates }
         if id == Page.homebrewUpdates.id { return .homebrewUpdates }

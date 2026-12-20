@@ -94,7 +94,7 @@ struct ItemRow: View {
     }
 }
 
-private struct BadgeView: View {
+struct BadgeView: View {
     let badge: Badge
 
     var body: some View {

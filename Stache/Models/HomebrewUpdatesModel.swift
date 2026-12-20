@@ -82,6 +82,40 @@ final class HomebrewUpdatesModel {
         }
     }
 
+    // MARK: Apps installed with Homebrew
+
+    /// Installed casks that have an app, by the app's path. For the All Apps page.
+    private(set) var caskApps: [String: BrewCask] = [:]
+
+    /// Reads Homebrew's records of installed casks. Quick, and makes no network requests.
+    func findCaskApps() async {
+        guard homebrew.isInstalled, let casks = try? await homebrew.caskApps() else {
+            caskApps = [:]
+            return
+        }
+        var byPath: [String: BrewCask] = [:]
+        for cask in casks {
+            for url in cask.appPaths { byPath[url.standardizedFileURL.path] = cask }
+        }
+        caskApps = byPath
+    }
+
+    /// The update `brew upgrade` would install for the cask that put this app here, if any.
+    func update(forAppAt url: URL) -> BrewUpdate? {
+        let path = url.standardizedFileURL.path
+        return apps.first { $0.appURL?.standardizedFileURL.path == path }
+    }
+
+    /// `brew uninstall --cask`, after the app has been moved away, so Homebrew stops listing it.
+    func forget(_ cask: BrewCask) async -> BrewRunResult {
+        let result = await homebrew.uninstallCask(cask.token)
+        if result == .done {
+            updates.removeAll { $0.kind == .cask && $0.name == cask.token }
+        }
+        await findCaskApps()
+        return result
+    }
+
     // MARK: Updating
 
     func isRunning(_ update: BrewUpdate) -> Bool {
@@ -137,10 +171,10 @@ final class HomebrewUpdatesModel {
         await upgradeNext()
     }
 
-    private func record(_ result: BrewUpgradeResult, for items: [BrewUpdate]) {
+    private func record(_ result: BrewRunResult, for items: [BrewUpdate]) {
         for item in items {
             switch result {
-            case .upgraded: states[item.id] = .updated
+            case .done: states[item.id] = .updated
             case .needsPassword: states[item.id] = .needsPassword
             case .failed(let message): states[item.id] = .failed(message)
             }

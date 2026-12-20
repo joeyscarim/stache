@@ -277,15 +277,18 @@ public struct UninstallerCleaner: Cleaner {
 
     // MARK: Apps
 
-    struct InstalledApp {
-        var url: URL
-        var bundleID: String
-        var name: String
-        var version: String?
+    public struct InstalledApp: Sendable, Hashable, Identifiable {
+        /// The app's path, which is also its item's ID in the scan.
+        public var id: String { url.path }
+        public var url: URL
+        public var bundleID: String
+        public var name: String
+        public var version: String?
     }
 
     /// Apps in the application folders, and one folder down (like `/Applications/Utilities`).
-    func installedApps() -> [InstalledApp] {
+    /// Reads only Info.plists, so it's quick: the scan takes longer because it measures each app.
+    public func installedApps() -> [InstalledApp] {
         func apps(in folder: URL, depth: Int) -> [URL] {
             LocalFiles.folders(in: folder).flatMap { url -> [URL] in
                 if url.pathExtension == "app" { return [url] }

@@ -76,7 +76,7 @@ private struct FakeBrew: HomebrewProviding {
            "installed": [{"version": "3.15.2", "installed_on_request": true,
                           "runtime_dependencies": [{"full_name": "jpeg-xl"}]}]}],
          "casks": [{"token": "ghostty", "name": ["Ghostty"], "desc": "Terminal", "version": "1.3.1",
-           "installed": "1.3.1", "outdated": false,
+           "installed": "1.3.1", "outdated": false, "auto_updates": true,
            "artifacts": [{"app": ["Ghostty.app"], "target": "/Applications/Ghostty.app"},
                          {"zap": [{"trash": ["~/x"]}]}, {"binary": ["a"], "target": "/opt/homebrew/bin/a"}]}]}
         """
@@ -84,6 +84,7 @@ private struct FakeBrew: HomebrewProviding {
         #expect(inventory.formulae.first?.dependencies == ["jpeg-xl"])
         #expect(inventory.formulae.first?.isInstalledOnRequest == true)
         #expect(inventory.casks.first?.appPaths == [URL(fileURLWithPath: "/Applications/Ghostty.app")])
+        #expect(inventory.casks.first?.autoUpdates == true)
     }
 
     @Test func parsesAutoremove() {

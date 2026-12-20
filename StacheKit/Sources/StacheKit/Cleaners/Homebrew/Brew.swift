@@ -33,9 +33,11 @@ public struct BrewCask: Sendable, Hashable {
     public var isOutdated: Bool
     /// Where the cask's apps were installed, like /Applications/Ghostty.app.
     public var appPaths: [URL]
+    /// The app updates itself, so `brew outdated` leaves it out.
+    public var autoUpdates: Bool
 
     public init(token: String, name: String, summary: String? = nil, installedVersion: String? = nil,
-                latestVersion: String? = nil, isOutdated: Bool = false, appPaths: [URL] = []) {
+                latestVersion: String? = nil, isOutdated: Bool = false, appPaths: [URL] = [], autoUpdates: Bool = false) {
         self.token = token
         self.name = name
         self.summary = summary
@@ -43,6 +45,7 @@ public struct BrewCask: Sendable, Hashable {
         self.latestVersion = latestVersion
         self.isOutdated = isOutdated
         self.appPaths = appPaths
+        self.autoUpdates = autoUpdates
     }
 }
 
@@ -131,6 +134,7 @@ public struct Brew: HomebrewProviding {
             var version: String?
             var installed: String?
             var outdated: Bool?
+            var auto_updates: Bool?
             var artifacts: [Artifact]?
         }
         /// Cask artifacts are a mixed bag; only `{"app": [...], "target": "/Applications/X.app"}` matters here.
@@ -169,7 +173,7 @@ public struct Brew: HomebrewProviding {
             return BrewCask(
                 token: cask.token, name: cask.name?.first ?? cask.token, summary: cask.desc,
                 installedVersion: cask.installed, latestVersion: cask.version,
-                isOutdated: cask.outdated ?? false, appPaths: apps)
+                isOutdated: cask.outdated ?? false, appPaths: apps, autoUpdates: cask.auto_updates ?? false)
         }
         return BrewInventory(formulae: formulae, casks: casks)
     }

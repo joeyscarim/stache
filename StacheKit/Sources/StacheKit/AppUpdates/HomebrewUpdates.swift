@@ -37,9 +37,9 @@ public struct BrewUpdate: Sendable, Hashable, Identifiable {
     public var commandLine: String { (["brew"] + upgradeArguments).joined(separator: " ") }
 }
 
-/// What `brew upgrade` did.
-public enum BrewUpgradeResult: Sendable, Equatable {
-    case upgraded
+/// What `brew upgrade` or `brew uninstall` did.
+public enum BrewRunResult: Sendable, Equatable {
+    case done
     /// brew needed `sudo`, which can't ask for a password without a terminal.
     case needsPassword
     case failed(String)
@@ -95,16 +95,33 @@ public struct HomebrewUpdates: Sendable {
     }
 
     /// Runs `brew upgrade` for one app or tool, or for several formulae at once.
-    public func upgrade(_ kind: BrewUpdate.Kind, _ names: [String]) async -> BrewUpgradeResult {
+    public func upgrade(_ kind: BrewUpdate.Kind, _ names: [String]) async -> BrewRunResult {
+        // Just updated by the check, so brew needn't update itself again.
+        await perform(["upgrade", kind == .cask ? "--cask" : "--formula"] + names)
+    }
+
+    /// Installed casks that put an app somewhere, like Ghostty in /Applications. Reads only
+    /// Homebrew's own records, so it's quick and makes no network requests.
+    public func caskApps() async throws -> [BrewCask] {
+        try Brew.parseInventory(try await brew.run(["info", "--json=v2", "--installed", "--cask"]).data)
+            .casks.filter { !$0.appPaths.isEmpty }
+    }
+
+    /// `brew uninstall --cask`, so Homebrew stops listing an app that's been removed. Run after
+    /// Stache has moved the app away: brew skips an app that's already gone, but still runs the
+    /// cask's own uninstall steps and forgets it. Not `--zap`: Stache removes the app's files itself.
+    public func uninstallCask(_ token: String) async -> BrewRunResult {
+        await perform(["uninstall", "--cask", token])
+    }
+
+    private func perform(_ arguments: [String]) async -> BrewRunResult {
         guard let executable = brew.executable else { return .failed(BrewError.notInstalled.localizedDescription) }
-        let flag = kind == .cask ? "--cask" : "--formula"
         do {
-            // Just updated by the check, so brew needn't update itself again.
             let output = try await Shell.run("/usr/bin/env", ["HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ENV_HINTS=1",
-                                                              executable, "upgrade", flag] + names)
-            if output.status == 0 { return .upgraded }
+                                                              executable] + arguments)
+            if output.status == 0 { return .done }
             if Self.askedForPassword(output.errorText + output.text) { return .needsPassword }
-            return .failed(Self.errorLine(output.errorText) ?? "brew upgrade stopped with error \(output.status).")
+            return .failed(Self.errorLine(output.errorText) ?? "brew \(arguments[0]) stopped with error \(output.status).")
         } catch {
             return .failed(error.localizedDescription)
         }
