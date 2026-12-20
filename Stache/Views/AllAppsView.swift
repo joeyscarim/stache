@@ -157,15 +157,6 @@ struct AllAppsView: View {
             .listRowSeparator(.hidden)
             .selectionDisabled()
 
-            if !checkProblems.isEmpty {
-                Section {
-                    ForEach(checkProblems, id: \.self) { problem in
-                        Label(problem, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
-                    }
-                }
-                .selectionDisabled()
-            }
             if !withUpdates.isEmpty {
                 Section("Updates Available") {
                     ForEach(withUpdates) { row($0) }
@@ -333,19 +324,6 @@ struct AllAppsView: View {
     private var isChecking: Bool { sparkle.isChecking || store.isChecking || homebrew.isChecking }
     private var hasChecked: Bool { sparkle.lastChecked != nil || store.lastChecked != nil || homebrew.lastChecked != nil }
     private var updateCount: Int { entries.filter(hasUpdate).count }
-
-    /// Why some apps couldn't be checked, which their rows don't show.
-    private var checkProblems: [String] {
-        guard !isChecking else { return [] }
-        var lines: [String] = []
-        if let problem = homebrew.problem { lines.append("Homebrew: \(problem)") }
-        if let problem = store.problem { lines.append("App Store: \(problem)") }
-        let unchecked = sparkle.unavailable.map(\.name) + (store.problem == nil ? store.unavailable.map(\.name) : [])
-        if !unchecked.isEmpty {
-            lines.append("Couldn't check \(unchecked.sorted().formatted(.list(type: .and))) for updates.")
-        }
-        return lines
-    }
 
     private func checkForUpdates() {
         sparkle.checkForUpdates()
@@ -570,6 +548,12 @@ private struct AppRow: View {
         return store.statuses[app.id]?.listing
     }
     private var storeUpdated: Bool { entry.storeApp.map { store.updated.contains($0.id) } ?? false }
+    /// Why checking for this app's update didn't work, if it didn't.
+    private var uncheckedReason: String? {
+        if let app = entry.sparkleApp, case .unavailable(let reason)? = sparkle.statuses[app.id] { return reason }
+        if let app = entry.storeApp, case .unavailable(let reason)? = store.statuses[app.id] { return reason }
+        return nil
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -590,6 +574,9 @@ private struct AppRow: View {
                     }
                     if entry.sparkleApp != nil, entry.cask.map(\.autoUpdates) ?? true {
                         BadgeView(badge: Badge("Sparkle", help: "Updates come from the app's own update feed, which Stache can install."))
+                    }
+                    if let reason = uncheckedReason {
+                        BadgeView(badge: Badge("Couldn't check", help: reason))
                     }
                 }
                 detail
