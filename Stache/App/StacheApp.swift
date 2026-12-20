@@ -15,6 +15,8 @@ struct StacheApp: App {
                 .frame(minWidth: 760, minHeight: 480)
                 .themed()
                 .commandLineToolAlerts(model.commandLineTool)
+                // Puts the icon chosen in Settings › App Icon on the Dock tile.
+                .onAppear { model.dockIcon.start() }
                 #if DEBUG
                 .onAppear {
                     if let page = ProcessInfo.processInfo.environment["STACHE_SNAPSHOT_PAGE"] {

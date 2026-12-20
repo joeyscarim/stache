@@ -11,6 +11,7 @@
 		A1C1D000000000000000000F /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A1C1D0000000000000000010 /* Sparkle */; };
 		A1C1D0000000000000000006 /* StacheKit in Frameworks */ = {isa = PBXBuildFile; productRef = A1C1D0000000000000000007 /* StacheKit */; };
 		A1C1D000000000000000000C /* stache in Embed Command Line Tool */ = {isa = PBXBuildFile; fileRef = A1C1D0000000000000000002 /* stache */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		A1C1D000000000000000001C /* StacheDockTile.docktileplugin in Embed PlugIns */ = {isa = PBXBuildFile; fileRef = A1C1D0000000000000000012 /* StacheDockTile.docktileplugin */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -20,6 +21,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A1C1D0000000000000000001;
 			remoteInfo = StacheCLI;
+		};
+		A1C1D000000000000000001F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 58262B68BDEBABC4288BCBB7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1C1D0000000000000000015;
+			remoteInfo = StacheDockTile;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -35,6 +43,17 @@
 			name = "Embed Command Line Tool";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1C1D000000000000000001D /* Embed PlugIns */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A1C1D000000000000000001C /* StacheDockTile.docktileplugin in Embed PlugIns */,
+			);
+			name = "Embed PlugIns";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -42,6 +61,7 @@
 		4D4EB42C51D2E6EBB13E8222 /* StacheKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = StacheKit; path = StacheKit; sourceTree = SOURCE_ROOT; };
 		FDE42B1A6F4F5823A85B963F /* Stache.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Stache.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1C1D0000000000000000002 /* stache */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = stache; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1C1D0000000000000000012 /* StacheDockTile.docktileplugin */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StacheDockTile.docktileplugin; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -61,6 +81,16 @@
 			explicitFolders = (
 			);
 			path = StacheKit/Sources/stache;
+			sourceTree = "<group>";
+		};
+		A1C1D0000000000000000013 /* StacheIcons */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StacheIcons;
+			sourceTree = "<group>";
+		};
+		A1C1D0000000000000000014 /* StacheDockTile */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StacheDockTile;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -83,6 +113,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1C1D0000000000000000017 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -91,6 +128,7 @@
 			children = (
 				FDE42B1A6F4F5823A85B963F /* Stache.app */,
 				A1C1D0000000000000000002 /* stache */,
+				A1C1D0000000000000000012 /* StacheDockTile.docktileplugin */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -102,6 +140,8 @@
 				7A0D093191BBB6797B0FEE35 /* Packages */,
 				8FE9DF3D96115E4656E99BF0 /* Stache */,
 				A1C1D0000000000000000003 /* StacheKit/Sources/stache */,
+				A1C1D0000000000000000013 /* StacheIcons */,
+				A1C1D0000000000000000014 /* StacheDockTile */,
 				4A27DC81AF8DEC31B817C56D /* Products */,
 			);
 			sourceTree = "<group>";
@@ -133,14 +173,17 @@
 				44E402E9A133328E6D06612B /* Resources */,
 				E99B8AECD05BE3811AF83666 /* Frameworks */,
 				A1C1D000000000000000000B /* Embed Command Line Tool */,
+				A1C1D000000000000000001D /* Embed PlugIns */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				A1C1D000000000000000000D /* PBXTargetDependency */,
+				A1C1D000000000000000001E /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				8FE9DF3D96115E4656E99BF0 /* Stache */,
+				A1C1D0000000000000000013 /* StacheIcons */,
 			);
 			name = Stache;
 			packageProductDependencies = (
@@ -173,6 +216,29 @@
 			productReference = A1C1D0000000000000000002 /* stache */;
 			productType = "com.apple.product-type.tool";
 		};
+		A1C1D0000000000000000015 /* StacheDockTile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1C1D0000000000000000019 /* Build configuration list for PBXNativeTarget "StacheDockTile" */;
+			buildPhases = (
+				A1C1D0000000000000000016 /* Sources */,
+				A1C1D0000000000000000017 /* Frameworks */,
+				A1C1D0000000000000000018 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A1C1D0000000000000000013 /* StacheIcons */,
+				A1C1D0000000000000000014 /* StacheDockTile */,
+			);
+			name = StacheDockTile;
+			packageProductDependencies = (
+			);
+			productName = StacheDockTile;
+			productReference = A1C1D0000000000000000012 /* StacheDockTile.docktileplugin */;
+			productType = "com.apple.product-type.bundle";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -186,6 +252,9 @@
 						ProvisioningStyle = Automatic;
 					};
 					A1C1D0000000000000000001 = {
+						ProvisioningStyle = Automatic;
+					};
+					A1C1D0000000000000000015 = {
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -210,12 +279,20 @@
 			targets = (
 				F4CFAD35C8FB006DC2BC7034 /* Stache */,
 				A1C1D0000000000000000001 /* StacheCLI */,
+				A1C1D0000000000000000015 /* StacheDockTile */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		44E402E9A133328E6D06612B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1C1D0000000000000000018 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -239,6 +316,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1C1D0000000000000000016 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -246,6 +330,11 @@
 			isa = PBXTargetDependency;
 			target = A1C1D0000000000000000001 /* StacheCLI */;
 			targetProxy = A1C1D000000000000000000E /* PBXContainerItemProxy */;
+		};
+		A1C1D000000000000000001E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1C1D0000000000000000015 /* StacheDockTile */;
+			targetProxy = A1C1D000000000000000001F /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -330,6 +419,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Stache-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Stache;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Stache asks Finder to empty the Trash when you choose to.";
@@ -365,6 +455,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Stache-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Stache;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Stache asks Finder to empty the Trash when you choose to.";
@@ -483,6 +574,52 @@
 			};
 			name = Release;
 		};
+		A1C1D000000000000000001A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = StacheDockTilePlugIn;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.joeyscarim.stache.DockTile;
+				PRODUCT_NAME = StacheDockTile;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				WRAPPER_EXTENSION = docktileplugin;
+			};
+			name = Debug;
+		};
+		A1C1D000000000000000001B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = StacheDockTilePlugIn;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.joeyscarim.stache.DockTile;
+				PRODUCT_NAME = StacheDockTile;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				WRAPPER_EXTENSION = docktileplugin;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -509,6 +646,15 @@
 			buildConfigurations = (
 				A1C1D0000000000000000009 /* Debug */,
 				A1C1D000000000000000000A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A1C1D0000000000000000019 /* Build configuration list for PBXNativeTarget "StacheDockTile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1C1D000000000000000001A /* Debug */,
+				A1C1D000000000000000001B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

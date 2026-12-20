@@ -18,6 +18,9 @@ struct SettingsView: View {
             Tab("Appearance", systemImage: "paintpalette", value: "appearance") {
                 AppearanceSettings()
             }
+            Tab("App Icon", systemImage: "app.badge", value: "app-icon") {
+                AppIconSettings()
+            }
             Tab("Projects", systemImage: "folder.badge.gearshape", value: "projects") {
                 ProjectFolderSettings()
             }
@@ -59,6 +62,59 @@ private struct AppearanceSettings: View {
             }
         }
         .padding(20)
+    }
+}
+
+/// The icon the app wears in the Dock.
+private struct AppIconSettings: View {
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                ForEach(MacAppIcon.allCases) { icon in
+                    choice(icon)
+                }
+            }
+            .frame(maxWidth: .infinity)
+
+            Text("The icon you choose is the one in the Dock. Keep Stache in the Dock and it stays there while the app is closed too. Finder and Spotlight always show Classic, the app's own icon.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
+    }
+
+    private func choice(_ icon: MacAppIcon) -> some View {
+        let dockIcon = appModel.dockIcon
+        let isChosen = dockIcon.icon == icon
+        return Button {
+            dockIcon.icon = icon
+        } label: {
+            VStack(spacing: 4) {
+                Image(nsImage: dockIcon.picture(of: icon))
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 84, height: 84)
+                    .padding(4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .fill(isChosen ? Color.accentColor.opacity(0.18) : .clear)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(isChosen ? Color.accentColor : .clear, lineWidth: 2)
+                    )
+                Text(icon.name)
+                    .font(.callout)
+                    .foregroundStyle(isChosen ? .primary : .secondary)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(icon.name)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
 

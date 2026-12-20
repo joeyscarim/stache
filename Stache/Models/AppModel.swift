@@ -48,6 +48,7 @@ final class AppModel {
     let appUpdates = AppUpdatesModel()
     let appStoreUpdates = AppStoreUpdatesModel()
     let homebrewUpdates = HomebrewUpdatesModel()
+    let dockIcon = DockIconController()
     let commandLineTool = CommandLineToolModel()
     var selectedPage: Page? = .overview
 

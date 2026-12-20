@@ -20,6 +20,8 @@ Stache/                  The macOS app
   App/                   StacheApp, plus a debug-only window snapshot hook
   Models/                AppModel (sidebar), CleanerModel (one page's state)
   Views/                 ContentView, CleanerView, ItemRow, CleanBar, SettingsView
+StacheIcons/             The icons to choose from in Settings › App Icon, built into the app and the plug-in
+StacheDockTile/          The Dock tile plug-in, which keeps the chosen icon in the Dock
 StacheKit/
   Sources/StacheKit/
     Core/                Shared by every cleaner (see below)
@@ -27,7 +29,7 @@ StacheKit/
     AppUpdates/          Finds Sparkle apps, reads their appcasts, compares versions like Sparkle; asks the App Store and brew what's newer
   Sources/stache/        The command-line tool: help, storage, overview, scan, updates, maintenance run
   Tests/StacheKitTests/  Swift Testing suites
-Config/                  xcconfig files; signing lives in git-ignored Signing.local.xcconfig
+Config/                  xcconfig files (signing lives in git-ignored Signing.local.xcconfig), and keys added to the app's Info.plist
 scripts/                 release.sh and its ExportOptions.plist
 ```
 
@@ -73,6 +75,17 @@ A cleaner **never deletes anything itself**. Each `CleanableItem` carries a `Cle
 - The removal mode (`Trash` or `Delete`) is stored in `@AppStorage("removalMode")` and set in Settings.
 - Cleaning opens `ReviewSheet`: each selected item, opening to its files (measured one by one as it opens) or its command (`CleanAction.commandLine`). Unticked files are passed to `CleanerModel.cleanSelected(mode:keeping:sizes:)`, which uses `CleanableItem.splitting(keeping:sizes:)` to remove the rest and leave the kept files listed as a smaller item with the same ID.
 - Themes live in `AppTheme` (the accent, and a "Purgeable" color that stays distinct from it) and `AppAppearance` (System, Light, Dark), stored as `appTheme` and `appAppearance`. `.themed()` on each scene sets `.tint`, the `\.appTheme` environment value and `NSApp.appearance`. Views use `.tint` or `theme.accent`, never a fixed blue, so every theme reaches them. To check one in a snapshot without changing your settings, pass it as an argument: `Stache -appTheme forest -appAppearance light`.
+
+### The app icon
+
+Settings › App Icon offers the icons in `MacAppIcon` (`StacheIcons/`): Classic, the app's own, and Forest, Ember and Violet, the stache alone in three tiers of a theme's colour, like Unibrow's icons of the same names. It works the way Unibrow's does. macOS has no way for an app to change the icon Finder shows, so the choice lives in the Dock, in two halves:
+
+- **While the app is open**, `DockIconController` draws the icon on the app's own Dock tile (`NSApp.applicationIconImage`). The choice is saved as `macAppIcon`.
+- **While it's closed**, the Dock draws the tile and asks the Dock tile plug-in how (`DockTilePlugIn` in `StacheDockTile/`, built into `Contents/PlugIns` and named by `NSDockTilePlugIn` in `Config/Stache-Info.plist`). The Dock loads it into a helper of its own when Stache's tile appears, at login for one kept in the Dock.
+
+The two are separate programs, so they talk through distributed notifications that carry nothing but an icon's name (`DockIconMessages`): the app says which icon is chosen whenever that changes and each time it starts, and the plug-in asks when the Dock loads it. The plug-in remembers the name in a settings file of its own (`com.joeyscarim.stache.DockTile`), which is what it reads at login, before the app has run.
+
+Finder and Spotlight always show Classic. `python3 scripts/app-icon.py choices` draws the other pictures; to offer another, add it to `LOGOS` there and a case to `MacAppIcon`.
 
 ### Why the list isn't streamed
 
@@ -164,4 +177,4 @@ Debug builds save a picture of the window and quit when launched with `STACHE_SN
 STACHE_SNAPSHOT=/tmp/stache.png build/DerivedData/Build/Products/Debug/Stache.app/Contents/MacOS/Stache
 ```
 
-Add `STACHE_SNAPSHOT_PAGE=<cleaner id>` to open a page, and `STACHE_SNAPSHOT_SELECT=all`, `older`, `first` (the first item), `expand`, `review`, `check` (App Updates, App Store Updates or Homebrew Updates checks for updates; `STACHE_SNAPSHOT_CHECK_WAIT=<seconds>`, default 5, waits longer for it) or a mix like `older,expand` to select everything or every older version, open every category first, or open the review sheet (which is pictured instead of the window). Use `STACHE_SNAPSHOT_DELAY=<seconds>` (default 4) for pages that take longer to scan, such as Projects. `STACHE_SNAPSHOT_HEIGHT=<points>` makes the window taller first, to see the bottom of long pages. `STACHE_SNAPSHOT_HOVER=<segment>` (Used, Cleanable, Purgeable or Free) shows the Overview storage bar's hover card for that segment. `STACHE_SNAPSHOT_SETTINGS=<tab>` (general, appearance, projects or command-line) opens Settings on that tab and pictures it instead. Glass effects (the sidebar, the bar's edge blur) don't show up in these pictures.
+Add `STACHE_SNAPSHOT_PAGE=<cleaner id>` to open a page, and `STACHE_SNAPSHOT_SELECT=all`, `older`, `first` (the first item), `expand`, `review`, `check` (App Updates, App Store Updates or Homebrew Updates checks for updates; `STACHE_SNAPSHOT_CHECK_WAIT=<seconds>`, default 5, waits longer for it) or a mix like `older,expand` to select everything or every older version, open every category first, or open the review sheet (which is pictured instead of the window). Use `STACHE_SNAPSHOT_DELAY=<seconds>` (default 4) for pages that take longer to scan, such as Projects. `STACHE_SNAPSHOT_HEIGHT=<points>` makes the window taller first, to see the bottom of long pages. `STACHE_SNAPSHOT_HOVER=<segment>` (Used, Cleanable, Purgeable or Free) shows the Overview storage bar's hover card for that segment. `STACHE_SNAPSHOT_SETTINGS=<tab>` (general, appearance, app-icon, projects or command-line) opens Settings on that tab and pictures it instead. Glass effects (the sidebar, the bar's edge blur) don't show up in these pictures.

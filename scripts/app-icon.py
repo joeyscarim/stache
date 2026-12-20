@@ -3,12 +3,15 @@
 nose, and a mustache below it.
 
 Writes docs/app-icon.svg, then renders every size the AppIcon set needs,
-plus docs/app-icon.png for the README, with rsvg-convert (brew install librsvg).
+plus docs/app-icon.png for the README and Stache/Resources/AppIconPreview.png
+for Settings, with rsvg-convert (brew install librsvg).
 
     python3 scripts/app-icon.py            # flipped brow: a horseshoe stache
     python3 scripts/app-icon.py handlebar  # brow as is: tips curl up
     python3 scripts/app-icon.py gif        # the cyclops glancing, blinking and twitching
                                            # its stache: docs/app-icon.gif (needs ffmpeg)
+    python3 scripts/app-icon.py choices    # the other icons to choose from in Settings:
+                                           # StacheIcons/DockIcon-<name>.png
 """
 
 import json
@@ -24,7 +27,8 @@ SVG_OUT = ROOT / "docs" / "app-icon.svg"
 ICONSET = ROOT / "Stache" / "Resources" / "Assets.xcassets" / "AppIcon.appiconset"
 
 GIF = "gif" in sys.argv[1:]
-STYLE = next((a for a in sys.argv[1:] if a != "gif"), "horseshoe")
+CHOICES = "choices" in sys.argv[1:]
+STYLE = next((a for a in sys.argv[1:] if a not in ("gif", "choices")), "horseshoe")
 
 BG_TOP, BG_BOTTOM = "#335a8c", "#172a45"
 SKIN = "#dfb08a"
@@ -227,7 +231,38 @@ def frame(t):
     return face(look, lid, twitch)
 
 
+# The other icons to choose from: the stache alone, flat, in three tiers of a
+# theme's colour on a dark background, like Unibrow's Forest, Ember and Violet
+# icons are its brow. (Background, then the tiers from front to back.)
+LOGOS = {
+    "Forest": ("#101e1a", ["#3ace8e", "#2e9e6d", "#237250"]),
+    "Ember": ("#241915", ["#ff9d4d", "#c4783d", "#8f572e"]),
+    "Violet": ("#1f142d", ["#bf95ff", "#9271c5", "#6b5292"]),
+}
+
+
+def logo(background, tiers):
+    return f"""
+    <rect width="1024" height="1024" fill="{background}"/>
+    <g transform="translate(512 548) scale(1.05 -1.05) translate(-512 -425)">
+      <path d="{BACK_BAND}" fill="{tiers[2]}"/>
+      <path d="{BAND}" transform="translate(0 {STEP})" fill="{tiers[1]}"/>
+      <path d="{BAND}" fill="{tiers[0]}"/>
+    </g>"""
+
+
 SVG_OUT.parent.mkdir(parents=True, exist_ok=True)
+
+if CHOICES:
+    folder = ROOT / "StacheIcons"
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, (background, tiers) in LOGOS.items():
+            svg_file = Path(tmp) / f"{name}.svg"
+            svg_file.write_text(icon_svg(logo(background, tiers)))
+            subprocess.run(["rsvg-convert", "-w", "1024", "-h", "1024", "-o", str(folder / f"DockIcon-{name}.png"),
+                            str(svg_file)], check=True)
+    print(f"Wrote {len(LOGOS)} icons to {folder.relative_to(ROOT)}")
+    sys.exit()
 
 if GIF:
     SECONDS, FPS = 6, 20
@@ -267,11 +302,10 @@ for pt in (16, 32, 128, 256, 512):
         )
         images.append({"filename": name, "idiom": "mac", "scale": f"{scale}x", "size": f"{pt}x{pt}"})
 
-# The README shows the 512px render.
-subprocess.run(
-    ["rsvg-convert", "-w", "512", "-h", "512", "-o", str(ROOT / "docs" / "app-icon.png"), str(SVG_OUT)],
-    check=True,
-)
+# The README shows the 512px render, and Settings › App Icon shows it beside the
+# other choices (macOS's own copy of the app icon is drawn without its margin).
+for out in (ROOT / "docs" / "app-icon.png", ROOT / "Stache" / "Resources" / "AppIconPreview.png"):
+    subprocess.run(["rsvg-convert", "-w", "512", "-h", "512", "-o", str(out), str(SVG_OUT)], check=True)
 
 (ICONSET / "Contents.json").write_text(
     json.dumps({"images": images, "info": {"author": "xcode", "version": 1}}, indent=2) + "\n"
