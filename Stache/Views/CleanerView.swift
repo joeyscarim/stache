@@ -1,12 +1,21 @@
 import StacheKit
 import SwiftUI
 
-/// One cleaner's page: its items grouped by category, with a bar for cleaning.
-struct CleanerView: View {
+/// One cleaner's page: its items grouped by category, with a bar for cleaning. A page can put
+/// its own sections above the categories, like the Homebrew page's updates.
+struct CleanerView<Header: View>: View {
     @Bindable var model: CleanerModel
+    let header: Header
     @Environment(AppModel.self) private var appModel
     @AppStorage("removalMode") private var removalMode: RemovalMode = .trash
     @State private var isConfirming = false
+
+    init(model: CleanerModel, @ViewBuilder header: () -> Header) {
+        self.model = model
+        self.header = header()
+    }
+
+    private var hasHeader: Bool { Header.self != EmptyView.self }
 
     var body: some View {
         content
@@ -69,23 +78,11 @@ struct CleanerView: View {
             ScanProgressView(model: model)
         } else {
             List {
-                if model.items.isEmpty {
-                    Label("Nothing to clean right now. Here's everything this page checks.", systemImage: "checkmark.seal")
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 4)
-                }
-                // Like DevCleaner: one row per category with its total, opened for detail.
-                ForEach(sections) { section in
-                    CategoryRow(section: section, selection: $model.selection,
-                                isExpanded: model.isExpanded(section.category)) {
-                        model.toggleExpanded(section.category)
-                    }
-                    if model.isExpanded(section.category) && !section.items.isEmpty {
-                        ForEach(section.items) { item in
-                            ItemRow(item: item, isSelected: model.isSelected(item)) { model.toggle(item) }
-                                .padding(.leading, 28)
-                        }
-                    }
+                header
+                if hasHeader {
+                    Section("Storage") { categoryRows(sections) }
+                } else {
+                    categoryRows(sections)
                 }
                 if !model.notices.isEmpty {
                     Section {
@@ -99,6 +96,28 @@ struct CleanerView: View {
             .listStyle(.inset)
             .disabled(model.isCleaning)
             .id("\(model.listGeneration)-\(model.sortOrder.rawValue)")
+        }
+    }
+
+    @ViewBuilder
+    private func categoryRows(_ sections: [CleanerModel.Section]) -> some View {
+        if model.items.isEmpty {
+            Label("Nothing to clean right now. Here's everything this page checks.", systemImage: "checkmark.seal")
+                .foregroundStyle(.secondary)
+                .padding(.vertical, 4)
+        }
+        // Like DevCleaner: one row per category with its total, opened for detail.
+        ForEach(sections) { section in
+            CategoryRow(section: section, selection: $model.selection,
+                        isExpanded: model.isExpanded(section.category)) {
+                model.toggleExpanded(section.category)
+            }
+            if model.isExpanded(section.category) && !section.items.isEmpty {
+                ForEach(section.items) { item in
+                    ItemRow(item: item, isSelected: model.isSelected(item)) { model.toggle(item) }
+                        .padding(.leading, 28)
+                }
+            }
         }
     }
 
@@ -189,6 +208,12 @@ struct CleanerView: View {
                 : "Everything selected is rebuilt or downloaded again when needed.")
         }
         return lines.joined(separator: "\n\n")
+    }
+}
+
+extension CleanerView where Header == EmptyView {
+    init(model: CleanerModel) {
+        self.init(model: model) { EmptyView() }
     }
 }
 

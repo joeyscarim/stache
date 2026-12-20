@@ -171,6 +171,7 @@ private struct ThemeSwatch: View {
 
 private struct GeneralSettings: View {
     @AppStorage("removalMode") private var removalMode: RemovalMode = .trash
+    @Environment(AppModel.self) private var appModel
 
     var body: some View {
         Form {
@@ -189,6 +190,19 @@ private struct GeneralSettings: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             Text("Simulators, runtimes, Homebrew packages and git worktrees are always removed by their own tools and don't go to the Trash.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Picker("App updates:", selection: Binding(get: { appModel.appUpdates.channel },
+                                                      set: { appModel.appUpdates.channel = $0 })) {
+                Text("Stable releases").tag(ReleaseChannel.stable)
+                Text("Stable and beta releases").tag(ReleaseChannel.beta)
+            }
+            .pickerStyle(.radioGroup)
+            .padding(.top, 8)
+
+            Text("For apps that update with Sparkle. Stable offers what each app's own updater offers; beta also offers the betas apps publish for testing, marked Beta on All Apps.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

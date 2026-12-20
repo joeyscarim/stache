@@ -67,11 +67,11 @@ enum Help {
     static let updates = """
     \(Style.bold("Usage")): stache updates [--beta]
 
-    Lists the apps in /Applications and ~/Applications that update with Sparkle, and which have an update waiting, like the App Updates page in the app. Reads each app's update feed, the same one the app checks, and changes nothing.
+    Lists the apps in /Applications and ~/Applications that update with Sparkle, and which have an update waiting, like All Apps in the app. Reads each app's update feed, the same one the app checks, and changes nothing.
 
     Offers the same releases as each app's own updater. Add --beta to include the betas apps publish for testing too.
 
-    Also asks the App Store for the current version of each app installed from it, like the App Store Updates page.
+    Also asks the App Store for the current version of each app installed from it.
 
     And lists the apps and command-line tools brew outdated says Homebrew would upgrade, as of Homebrew's last update. It doesn't run brew update, so run that first for the latest.
 

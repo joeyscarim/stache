@@ -3,8 +3,8 @@ import Observation
 import StacheKit
 
 /// What `brew upgrade` would update, and upgrades in progress. Nothing is checked until asked.
-/// The Homebrew Updates page shows command-line tools and casks without an app (runtimes,
-/// SDKs, fonts); apps from casks are on All Apps, with every other app.
+/// The Homebrew page's Updates section shows command-line tools and casks without an app
+/// (runtimes, SDKs, fonts); apps from casks are on All Apps, with every other app.
 @Observable
 final class HomebrewUpdatesModel {
     enum State: Equatable {
@@ -28,6 +28,8 @@ final class HomebrewUpdatesModel {
     private(set) var problem: String?
     private var queue: [Job] = []
     private var isUpgrading = false
+    /// Called when the last queued upgrade finishes, to scan the Homebrew page again.
+    var onFinished: (() -> Void)?
 
     private enum Job {
         case one(BrewUpdate)
@@ -57,7 +59,7 @@ final class HomebrewUpdatesModel {
         (apps + otherCasks + tools).filter(canUpgrade)
     }
 
-    /// What the Homebrew Updates page's Update All upgrades: everything but apps.
+    /// What the Homebrew page's Update All upgrades: everything but apps.
     var upgradableOnPage: [BrewUpdate] {
         (otherCasks + tools).filter(canUpgrade)
     }
@@ -66,7 +68,7 @@ final class HomebrewUpdatesModel {
         !item.isPinned && !item.needsPassword && states[item.id].map { !$0.isActive && $0 != .updated } ?? true
     }
 
-    /// Updates on the Homebrew Updates page, for its sidebar badge.
+    /// Updates on the Homebrew page: command-line tools and casks without an app.
     var updateCount: Int {
         (otherCasks + tools).filter { !$0.isPinned && states[$0.id] != .updated }.count
     }
@@ -157,7 +159,7 @@ final class HomebrewUpdatesModel {
         Task { await upgradeNext() }
     }
 
-    /// Every tool and cask on the Homebrew Updates page, then the dependencies nothing upgraded
+    /// Every tool and cask on the Homebrew page, then the dependencies nothing upgraded
     /// along the way. Apps are left for All Apps.
     func updateAll() {
         update(upgradableOnPage)
@@ -195,6 +197,7 @@ final class HomebrewUpdatesModel {
             record(await homebrew.upgrade(.formula, items.map(\.name)), for: items)
         }
         isUpgrading = false
+        if queue.isEmpty { onFinished?() }
         await upgradeNext()
     }
 

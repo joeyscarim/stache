@@ -9,9 +9,6 @@ enum Page: Hashable, Identifiable {
     case planned(PlannedPage)
     case appleIntelligence
     case allApps
-    case appUpdates
-    case appStoreUpdates
-    case homebrewUpdates
     case roadmap
 
     var id: String {
@@ -21,9 +18,6 @@ enum Page: Hashable, Identifiable {
         case .planned(let page): page.id
         case .appleIntelligence: "apple-intelligence"
         case .allApps: "all-apps"
-        case .appUpdates: "app-updates"
-        case .appStoreUpdates: "app-store-updates"
-        case .homebrewUpdates: "homebrew-updates"
         case .roadmap: "roadmap"
         }
     }
@@ -115,13 +109,17 @@ final class AppModel {
         ("Developer", ["xcode", "android", "homebrew", "projects", "package-caches"]),
         ("AI", ["apple-intelligence", "ai-agents"]),
         ("Mac", ["maintenance"]),
-        ("Apps", ["all-apps", "app-updates", "app-store-updates", "homebrew-updates", "uninstaller"]),
+        ("Apps", ["all-apps", "uninstaller"]),
     ]
 
     init(cleaners: [any Cleaner] = Cleaners.all()) {
         self.cleaners = cleaners.map(CleanerModel.init)
         for model in self.cleaners {
             model.onClean = { [weak self] result in self?.recordClean(result) }
+        }
+        // Upgrades change what the Homebrew page lists: new versions, and old ones left to clean up.
+        homebrewUpdates.onFinished = { [weak self] in
+            self?.model(for: HomebrewCleaner().id)?.scan()
         }
         refreshDiskSpace()
     }
@@ -138,9 +136,6 @@ final class AppModel {
         if id == Page.roadmap.id { return .roadmap }
         if id == Page.appleIntelligence.id { return .appleIntelligence }
         if id == Page.allApps.id { return .allApps }
-        if id == Page.appUpdates.id { return .appUpdates }
-        if id == Page.appStoreUpdates.id { return .appStoreUpdates }
-        if id == Page.homebrewUpdates.id { return .homebrewUpdates }
         if model(for: id) != nil { return .cleaner(id) }
         return Self.planned.first { $0.id == id }.map(Page.planned)
     }

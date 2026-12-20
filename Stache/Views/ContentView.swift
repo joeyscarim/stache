@@ -34,8 +34,23 @@ struct ContentView: View {
                 OverviewView(model: model)
             case .cleaner(let id):
                 if let cleaner = model.model(for: id) {
-                    CleanerView(model: cleaner)
-                        .id(id)
+                    Group {
+                        if id == HomebrewCleaner().id {
+                            CleanerView(model: cleaner) {
+                                HomebrewUpdatesSection(model: model.homebrewUpdates) { model.selectedPage = .allApps }
+                            }
+                            #if DEBUG
+                            // STACHE_SNAPSHOT_SELECT=check checks for updates, for snapshots. Here rather than
+                            // in the section, which isn't shown until the page's scan finishes.
+                            .onReceive(NotificationCenter.default.publisher(for: .debugSelect)) { note in
+                                if note.object as? String == "check" { model.homebrewUpdates.checkForUpdates() }
+                            }
+                            #endif
+                        } else {
+                            CleanerView(model: cleaner)
+                        }
+                    }
+                    .id(id)
                 }
             case .planned(let page):
                 PlannedView(page: page)
@@ -43,12 +58,6 @@ struct ContentView: View {
                 AppleIntelligenceView(model: model.appleIntelligence)
             case .allApps:
                 AllAppsView(model: model)
-            case .appUpdates:
-                AppUpdatesView(model: model.appUpdates)
-            case .appStoreUpdates:
-                AppStoreUpdatesView(model: model.appStoreUpdates)
-            case .homebrewUpdates:
-                HomebrewUpdatesView(model: model.homebrewUpdates) { model.selectedPage = .allApps }
             case .roadmap:
                 RoadmapView()
             case nil:
@@ -90,15 +99,6 @@ private struct SidebarRow: View {
             SidebarLabel(title: "All Apps", symbol: "square.grid.2x2")
                 .badge(model.appUpdates.updateCount + model.appStoreUpdates.updateCount
                        + model.homebrewUpdates.appUpdateCount)
-        case .appUpdates:
-            SidebarLabel(title: "App Updates", symbol: "arrow.down.app")
-                .badge(model.appUpdates.updateCount)
-        case .appStoreUpdates:
-            SidebarLabel(title: "App Store Updates", symbol: "bag")
-                .badge(model.appStoreUpdates.updateCount)
-        case .homebrewUpdates:
-            SidebarLabel(title: "Homebrew Updates", symbol: "mug")
-                .badge(model.homebrewUpdates.updateCount)
         case .overview, .roadmap:
             EmptyView()
         }

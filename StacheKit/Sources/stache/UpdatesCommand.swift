@@ -65,7 +65,7 @@ enum UpdatesCommand {
             }
         }
         if !available.isEmpty {
-            out("\n" + Style.dim("Update them from App Updates in the Stache app, or from each app's own menu."))
+            out("\n" + Style.dim("Update them from All Apps in the Stache app, or from each app's own menu."))
         }
         printAppStore(await storeUpdates)
         printHomebrew(await brewUpdates)
@@ -111,7 +111,7 @@ enum UpdatesCommand {
         }
         for problem in problems.sorted() { out("  " + Style.dim(problem)) }
         if !available.isEmpty {
-            out("\n" + Style.dim("Update them in the App Store app, or from App Store Updates in the Stache app."))
+            out("\n" + Style.dim("Update them in the App Store app, or from All Apps in the Stache app."))
         }
     }
 
@@ -145,7 +145,7 @@ enum UpdatesCommand {
         if dependencies > 0 {
             out(Style.dim("  and \(dependencies) \(dependencies == 1 ? "tool" : "tools") other tools need"))
         }
-        out("\n" + Style.dim("As of Homebrew's last update. Run brew update first for the latest, then brew upgrade, or use All Apps and Homebrew Updates in the Stache app."))
+        out("\n" + Style.dim("As of Homebrew's last update. Run brew update first for the latest, then brew upgrade, or use the Homebrew page and All Apps in the Stache app."))
     }
 
     /// Cask versions can carry a build after a comma: "17.0.21,17.70.111" shows as 17.0.21.

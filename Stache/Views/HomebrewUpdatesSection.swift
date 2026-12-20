@@ -2,105 +2,49 @@ import AppKit
 import StacheKit
 import SwiftUI
 
-/// Command-line tools and other packages installed with Homebrew that have an update, and a
-/// button to run `brew upgrade` for each. Apps from casks are updated on All Apps.
-struct HomebrewUpdatesView: View {
+/// The Homebrew page's updates: command-line tools and other packages installed with Homebrew
+/// that have an update, and a button to run `brew upgrade` for each. Apps from casks are
+/// updated on All Apps. Nothing here has an app, so updating never needs to quit one.
+struct HomebrewUpdatesSection: View {
     let model: HomebrewUpdatesModel
     /// Opens All Apps, where apps from casks are updated.
     let showApps: () -> Void
-    /// What's waiting on "Quit and Update", because an app is open.
-    @State private var confirming: [BrewUpdate] = []
-    @State private var confirmingAll = false
+    /// A long list starts folded, so it doesn't push the storage categories off the page.
+    @State private var isExpanded = false
+
+    /// Short lists are always shown; longer ones fold behind Show Updates.
+    private static let alwaysShown = 5
+    private var isFoldable: Bool { model.tools.count + model.otherCasks.count > Self.alwaysShown }
+    private var showsList: Bool { isExpanded || !isFoldable }
 
     var body: some View {
-        Group {
-            if !model.isInstalled {
-                ContentUnavailableView {
-                    Label("Homebrew Isn't Installed", systemImage: "mug")
-                } description: {
-                    Text("Get it at brew.sh to install and update command-line tools and apps.")
-                }
-            } else {
-                list
-            }
-        }
-        .navigationTitle("Homebrew Updates")
-        .navigationSubtitle(subtitle)
-        .toolbar {
-            ToolbarItem {
-                if model.isChecking {
-                    ToolbarSpinner()
-                } else {
-                    Button("Check for Updates", systemImage: "arrow.clockwise") { model.checkForUpdates() }
-                        .help("Run brew update, then list what brew upgrade would update")
-                        .disabled(!model.isInstalled)
-                }
-            }
-        }
-        .confirmationDialog(confirmTitle, isPresented: Binding(get: { !confirming.isEmpty }, set: { if !$0 { confirming = [] } })) {
-            Button(confirming.count == 1 && !confirmingAll ? "Quit and Update" : "Quit and Update All") {
-                if confirmingAll { model.updateAll() } else { model.update(confirming) }
-                confirming = []
-                confirmingAll = false
-            }
-            Button("Cancel", role: .cancel) {
-                confirming = []
-                confirmingAll = false
-            }
-        } message: {
-            Text(confirmMessage)
-        }
-        #if DEBUG
-        // STACHE_SNAPSHOT_SELECT=check checks for updates, for snapshots.
-        .onReceive(NotificationCenter.default.publisher(for: .debugSelect)) { note in
-            if note.object as? String == "check" { model.checkForUpdates() }
-        }
-        #endif
-    }
-
-    private var list: some View {
-        List {
-            Section {
-                Intro(model: model, onUpdateAll: updateAll)
-            }
-            .listRowSeparator(.hidden)
-
-            if let problem = model.problem {
-                Section {
+        if model.isInstalled {
+            Section("Updates") {
+                Intro(model: model, onUpdateAll: model.updateAll,
+                      isExpanded: isFoldable ? $isExpanded : nil)
+                if let problem = model.problem {
                     Label(problem, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
                 }
-            }
-            if !model.apps.isEmpty {
-                Section("Apps") {
+                if !model.apps.isEmpty {
                     AppsElsewhereRow(apps: model.apps, onShow: showApps)
                 }
-            }
-            if !model.tools.isEmpty || !model.dependencies.isEmpty {
-                Section {
+                if showsList {
                     ForEach(model.tools) { item in
-                        BrewUpdateRow(item: item, model: model, onUpdate: { update([item]) })
+                        BrewUpdateRow(item: item, model: model, onUpdate: { model.update([item]) })
                     }
-                } header: {
-                    Text("Command-Line Tools")
-                } footer: {
                     if !model.dependenciesLeft.isEmpty {
                         Text(dependencyNote)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                             .help(model.dependenciesLeft.map(\.name).formatted(.list(type: .and)))
                     }
-                }
-            }
-            if !model.otherCasks.isEmpty {
-                Section("Other Packages") {
                     ForEach(model.otherCasks) { item in
-                        BrewUpdateRow(item: item, model: model, onUpdate: { update([item]) })
+                        BrewUpdateRow(item: item, model: model, onUpdate: { model.update([item]) })
                     }
                 }
             }
         }
-        .listStyle(.inset)
     }
 
     private var dependencyNote: String {
@@ -108,56 +52,14 @@ struct HomebrewUpdatesView: View {
         let things = count == 1 ? "1 tool other tools need also has an update" : "\(count) tools other tools need also have updates"
         return "\(things). Updating a tool updates what it needs, and Update All updates the rest."
     }
-
-    private var subtitle: String {
-        guard model.isInstalled else { return "" }
-        if model.isRefreshing { return "Running brew update…" }
-        if model.isChecking { return "Checking…" }
-        guard model.lastChecked != nil else { return "" }
-        switch model.updateCount {
-        case 0: return "Everything's up to date"
-        case 1: return "1 update available"
-        case let count: return "\(count) updates available"
-        }
-    }
-
-    /// Updates right away, or asks first when that would quit an open app.
-    private func update(_ items: [BrewUpdate]) {
-        if items.contains(where: model.isRunning) {
-            confirming = items
-        } else {
-            model.update(items)
-        }
-    }
-
-    private func updateAll() {
-        let items = model.upgradableOnPage
-        if items.contains(where: model.isRunning) {
-            confirmingAll = true
-            confirming = items
-        } else {
-            model.updateAll()
-        }
-    }
-
-    private var runningConfirming: [BrewUpdate] { confirming.filter(model.isRunning) }
-
-    private var confirmTitle: String {
-        let running = runningConfirming
-        return running.count == 1 ? "Quit \(running[0].title) to update it?" : "Quit \(running.count) apps to update them?"
-    }
-
-    private var confirmMessage: String {
-        let names = runningConfirming.map(\.title).formatted(.list(type: .and))
-        let verb = runningConfirming.count == 1 ? "quits, updates and opens" : "quit, update and open"
-        return "\(names) \(verb) again. An app with unsaved changes may ask you to save them first."
-    }
 }
 
-/// The top of the page: what checking does, and Check for Updates or Update All.
+/// The top of the Updates section: when Homebrew was checked, and Check for Updates or Update All.
 private struct Intro: View {
     let model: HomebrewUpdatesModel
     let onUpdateAll: () -> Void
+    /// Whether the list of updates is open, when it's long enough to fold.
+    let isExpanded: Binding<Bool>?
 
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
@@ -167,12 +69,17 @@ private struct Intro: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(headline)
                     .font(.headline)
-                Text("Checking runs brew update to refresh Homebrew's list of packages, then lists the command-line tools and other packages brew upgrade would update. Apps installed with Homebrew are on All Apps, with every other app.")
+                Text(detail)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 12)
+            if let isExpanded, !model.isChecking {
+                Button(isExpanded.wrappedValue ? "Hide Updates" : "Show Updates") {
+                    withAnimation(.snappy(duration: 0.2)) { isExpanded.wrappedValue.toggle() }
+                }
+            }
             if model.lastChecked == nil && !model.isChecking {
                 Button("Check for Updates") { model.checkForUpdates() }
                     .buttonStyle(.borderedProminent)
@@ -188,10 +95,19 @@ private struct Intro: View {
     private var headline: String {
         if model.isRefreshing { return "Updating Homebrew's package list…" }
         if model.isChecking { return "Checking for updates…" }
-        if let checked = model.lastChecked {
-            return "Checked at \(checked.formatted(date: .omitted, time: .shortened))"
+        guard model.lastChecked != nil else { return "Command-line tools and packages" }
+        switch model.updateCount {
+        case 0: return "Everything's up to date"
+        case 1: return "1 update available"
+        case let count: return "\(count) updates available"
         }
-        return "Tools and packages installed with Homebrew"
+    }
+
+    private var detail: String {
+        if let checked = model.lastChecked, !model.isChecking {
+            return "Checked at \(checked.formatted(date: .omitted, time: .shortened)). Apps installed with Homebrew update on All Apps, with every other app."
+        }
+        return "Checking runs brew update to refresh Homebrew's list of packages, then lists the command-line tools and other packages brew upgrade would update. Apps installed with Homebrew update on All Apps."
     }
 }
 

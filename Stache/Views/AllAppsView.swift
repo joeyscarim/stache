@@ -5,7 +5,7 @@ import SwiftUI
 /// One page for every app: browse them, update the ones with an update (from Homebrew, the
 /// app's Sparkle feed or the App Store), and uninstall the ones you don't use. Apps are listed
 /// straight from their Info.plists; sizes fill in as the Uninstaller's scan measures them.
-/// Shares the Uninstaller's and the update checkers' state with their pages.
+/// Shares the Uninstaller's state with its page, and Homebrew's with the Homebrew page.
 struct AllAppsView: View {
     let model: AppModel
     @AppStorage("removalMode") private var removalMode: RemovalMode = .trash
@@ -157,6 +157,15 @@ struct AllAppsView: View {
             .listRowSeparator(.hidden)
             .selectionDisabled()
 
+            if !checkProblems.isEmpty {
+                Section {
+                    ForEach(checkProblems, id: \.self) { problem in
+                        Label(problem, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                    }
+                }
+                .selectionDisabled()
+            }
             if !withUpdates.isEmpty {
                 Section("Updates Available") {
                     ForEach(withUpdates) { row($0) }
@@ -325,10 +334,23 @@ struct AllAppsView: View {
     private var hasChecked: Bool { sparkle.lastChecked != nil || store.lastChecked != nil || homebrew.lastChecked != nil }
     private var updateCount: Int { entries.filter(hasUpdate).count }
 
+    /// Why some apps couldn't be checked, which their rows don't show.
+    private var checkProblems: [String] {
+        guard !isChecking else { return [] }
+        var lines: [String] = []
+        if let problem = homebrew.problem { lines.append("Homebrew: \(problem)") }
+        if let problem = store.problem { lines.append("App Store: \(problem)") }
+        let unchecked = sparkle.unavailable.map(\.name) + (store.problem == nil ? store.unavailable.map(\.name) : [])
+        if !unchecked.isEmpty {
+            lines.append("Couldn't check \(unchecked.sorted().formatted(.list(type: .and))) for updates.")
+        }
+        return lines
+    }
+
     private func checkForUpdates() {
         sparkle.checkForUpdates()
         store.checkForUpdates()
-        // Homebrew's check also covers its command-line tools, for the Homebrew Updates page.
+        // Homebrew's check also covers its command-line tools, for the Homebrew page.
         if homebrew.isInstalled {
             homebrew.checkForUpdates()
             Task { await homebrew.findCaskApps() }
@@ -536,6 +558,7 @@ private struct AppRow: View {
     let onUpdate: () -> Void
     let onUninstall: () -> Void
     @State private var isHovered = false
+    @State private var showsNotes = false
 
     private var item: CleanableItem? { entry.item }
     private var brewUpdate: BrewUpdate? { homebrew.update(forAppAt: entry.url) }
@@ -622,7 +645,8 @@ private struct AppRow: View {
         } else if case .failed(let message)? = install {
             Text(message).foregroundStyle(.red)
         } else if let release = sparkleRelease, let app = entry.sparkleApp {
-            Text(line(from: app.displayVersion, to: release.displayVersion, date: release.date, size: release.downloadSize))
+            Text(line(from: app.displayVersion, to: release.displayVersion, date: release.date, size: release.downloadSize,
+                      isBeta: release.isBeta))
         } else if let listing = storeListing, let app = entry.storeApp {
             Text(line(from: app.version, to: listing.version, date: listing.date, size: listing.size))
         } else {
@@ -641,8 +665,9 @@ private struct AppRow: View {
         return item.disabledReason ?? "Uninstall \(entry.name) and its settings, caches and support files"
     }
 
-    private func line(from installed: String, to latest: String, date: Date?, size: Int64?) -> String {
+    private func line(from installed: String, to latest: String, date: Date?, size: Int64?, isBeta: Bool = false) -> String {
         var parts = ["\(installed) → \(latest)"]
+        if isBeta { parts.append("Beta") }
         if let date { parts.append(date.formatted(date: .abbreviated, time: .omitted)) }
         if let size { parts.append(size.bytesText) }
         return parts.joined(separator: " · ")
@@ -705,6 +730,15 @@ private struct AppRow: View {
         .help("Copies \(update.commandLine) to paste into Terminal, where brew can ask for your password")
     }
 
+    /// A small button that shows what's new in a popover.
+    private func notesButton(@ViewBuilder content: @escaping () -> ReleaseNotes) -> some View {
+        Button("Release Notes", systemImage: "doc.text") { showsNotes = true }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .help("What's new in this version")
+            .popover(isPresented: $showsNotes, arrowEdge: .bottom, content: content)
+    }
+
     @ViewBuilder private var updateControl: some View {
         if let brewUpdate, !brewUpdate.isPinned || brewState != nil {
             brewControl(brewUpdate)
@@ -717,24 +751,44 @@ private struct AppRow: View {
             Label("Updated", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.green)
         } else if let release = sparkleRelease, let app = entry.sparkleApp {
-            if release.isInformationOnly(installedVersion: app.version) {
-                if let url = release.infoURL ?? release.downloadURL {
-                    Button("Get Update") { NSWorkspace.shared.open(url) }
-                        .help("This version is only available from the developer's website")
+            HStack(spacing: 8) {
+                if release.notes != nil {
+                    notesButton {
+                        ReleaseNotes(title: release.title ?? "\(app.name) \(release.displayVersion)",
+                                     text: ReleaseNotes.text(release))
+                    }
+                } else if let url = release.releaseNotesURL ?? release.infoURL {
+                    Button("Release Notes", systemImage: "doc.text") { NSWorkspace.shared.open(url) }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Open the release notes on the developer's website")
                 }
-            } else {
-                Button(install == nil ? "Update" : "Try Again") {
-                    sparkle.dismissFailure(for: app)
-                    onUpdate()
+                if release.isInformationOnly(installedVersion: app.version) {
+                    if let url = release.infoURL ?? release.downloadURL {
+                        Button("Get Update") { NSWorkspace.shared.open(url) }
+                            .help("This version is only available from the developer's website")
+                    }
+                } else {
+                    Button(install == nil ? "Update" : "Try Again") {
+                        sparkle.dismissFailure(for: app)
+                        onUpdate()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isChecking)
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(isChecking)
             }
-        } else if storeListing != nil {
-            Button("Update", action: onUpdate)
-                .buttonStyle(.borderedProminent)
-                .help("Open \(entry.name) in the App Store, where its Update button is")
-                .disabled(isChecking)
+        } else if let listing = storeListing {
+            HStack(spacing: 8) {
+                if let notes = listing.notes {
+                    notesButton {
+                        ReleaseNotes(title: "\(entry.name) \(listing.version)", text: AttributedString(notes))
+                    }
+                }
+                Button("Update", action: onUpdate)
+                    .buttonStyle(.borderedProminent)
+                    .help("Open \(entry.name) in the App Store, where its Update button is")
+                    .disabled(isChecking)
+            }
         } else if isChecking, isCheckedApp, !hasStatus {
             ProgressView().controlSize(.small)
         }
@@ -803,5 +857,93 @@ private struct LeftoversRow: View {
                 .controlSize(.small)
         }
         .padding(.vertical, 3)
+    }
+}
+
+/// A Sparkle update's progress: waiting, downloading, unpacking or installing.
+private struct InstallProgress: View {
+    let state: AppUpdatesModel.InstallState
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(label)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            if let fraction {
+                ProgressView(value: fraction).frame(width: 90)
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+    }
+
+    private var label: String {
+        switch state {
+        case .waiting: "Waiting"
+        case .downloading: "Downloading"
+        case .extracting: "Unpacking"
+        case .installing: "Installing"
+        case .updated, .failed: ""
+        }
+    }
+
+    private var fraction: Double? {
+        switch state {
+        case .downloading(let progress): progress
+        case .extracting(let progress): progress
+        default: nil
+        }
+    }
+}
+
+/// What's new in an update: from the app's Sparkle feed (HTML, Markdown or plain text) or the
+/// App Store's "What's New" (plain text).
+private struct ReleaseNotes: View {
+    let title: String
+    let text: AttributedString
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title)
+                    .font(.headline)
+                Text(text)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+        }
+        .frame(width: 420, height: 320)
+    }
+
+    static func text(_ release: SparkleRelease) -> AttributedString {
+        let notes = release.notes ?? ""
+        switch release.notesFormat?.lowercased() {
+        case "plain-text":
+            return AttributedString(notes)
+        case "markdown":
+            return (try? AttributedString(markdown: notes, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+                ?? AttributedString(notes)
+        default:
+            return html(notes) ?? AttributedString(notes)
+        }
+    }
+
+    /// HTML as styled text in the system font, without the page's own fonts and colors.
+    private static func html(_ html: String) -> AttributedString? {
+        let styled = "<style>body { font: -apple-system-body; }</style>" + html
+        guard let data = styled.data(using: .utf8),
+              let string = try? NSMutableAttributedString(
+                data: data,
+                options: [.documentType: NSAttributedString.DocumentType.html, .characterEncoding: String.Encoding.utf8.rawValue],
+                documentAttributes: nil) else { return nil }
+        let range = NSRange(location: 0, length: string.length)
+        string.removeAttribute(.foregroundColor, range: range)
+        string.removeAttribute(.backgroundColor, range: range)
+        while string.string.hasSuffix("\n") {
+            string.deleteCharacters(in: NSRange(location: string.length - 1, length: 1))
+        }
+        return try? AttributedString(string, including: \.appKit)
     }
 }
