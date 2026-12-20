@@ -272,13 +272,13 @@ public struct XcodeCleaner: Cleaner {
 
     func findSimulatorsAndRuntimes() async throws -> [Candidate] {
         async let devicesResult = simulators.devices()
-        async let runtimesResult = Result { try await simulators.runtimes() }
+        async let runtimesResult: [SimulatorRuntime]? = try? await simulators.runtimes()
         let devices = try await devicesResult
 
         var candidates = devices.map(simulatorCandidate)
 
         // Runtimes are optional: older Xcode versions don't have `simctl runtime`.
-        if case .success(let runtimes) = await runtimesResult {
+        if let runtimes = await runtimesResult {
             let useCounts = Dictionary(grouping: devices, by: \.runtimeID).mapValues(\.count)
             candidates += runtimes.map { runtimeCandidate($0, simulatorsUsing: $0.runtimeID.flatMap { useCounts[$0] } ?? 0) }
         }
