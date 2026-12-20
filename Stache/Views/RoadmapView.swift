@@ -102,11 +102,13 @@ enum Roadmap {
                 summary: "Old screenshots and screen recordings piling up on the Desktop.",
                 symbol: "camera.viewfinder", status: .idea),
         ]),
-        RoadmapSection(title: "Developer", symbol: "hammer", ideas: [
+        RoadmapSection(title: "Apps", symbol: "square.grid.2x2", ideas: [
             RoadmapIdea(
-                title: "Homebrew updates",
-                summary: "Outdated formulae and casks on the Homebrew page, updated with brew upgrade.",
-                symbol: "mug", status: .next),
+                title: "One page for apps",
+                summary: "Fold App Updates, App Store Updates and the Uninstaller's app list into All Apps, so every app is updated and removed from one place.",
+                symbol: "square.grid.2x2", status: .next),
+        ]),
+        RoadmapSection(title: "Developer", symbol: "hammer", ideas: [
             RoadmapIdea(
                 title: "Old Xcode versions",
                 summary: "Extra copies of Xcode, like Xcode-16.4.app from Xcodes, each over 10 GB.",
