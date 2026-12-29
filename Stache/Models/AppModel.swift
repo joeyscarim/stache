@@ -7,7 +7,6 @@ enum Page: Hashable, Identifiable {
     case overview
     case cleaner(String)
     case planned(PlannedPage)
-    case appleIntelligence
     case allApps
     case roadmap
 
@@ -16,7 +15,6 @@ enum Page: Hashable, Identifiable {
         case .overview: "overview"
         case .cleaner(let id): id
         case .planned(let page): page.id
-        case .appleIntelligence: "apple-intelligence"
         case .allApps: "all-apps"
         case .roadmap: "roadmap"
         }
@@ -43,7 +41,6 @@ final class AppModel {
     /// Installed apps and what removing each takes, for All Apps. Not a page of its own, so it's
     /// not among `cleaners` and stays out of the Overview.
     let appsCleaner: CleanerModel
-    let appleIntelligence = AppleIntelligenceModel()
     let appUpdates = AppUpdatesModel()
     let appStoreUpdates = AppStoreUpdatesModel()
     let homebrewUpdates = HomebrewUpdatesModel()
@@ -110,7 +107,7 @@ final class AppModel {
     /// Sidebar order. Cleaners and planned pages are placed by ID.
     private static let layout: [(title: String, ids: [String])] = [
         ("Developer", ["xcode", "android", "homebrew", "projects", "package-caches"]),
-        ("AI", ["apple-intelligence", "ai-agents"]),
+        ("AI", ["ai-agents"]),
         ("Mac", ["maintenance"]),
         ("Apps", ["all-apps", "app-leftovers"]),
     ]
@@ -138,7 +135,6 @@ final class AppModel {
     func page(_ id: String) -> Page? {
         if id == Page.overview.id { return .overview }
         if id == Page.roadmap.id { return .roadmap }
-        if id == Page.appleIntelligence.id { return .appleIntelligence }
         if id == Page.allApps.id { return .allApps }
         if model(for: id) != nil { return .cleaner(id) }
         return Self.planned.first { $0.id == id }.map(Page.planned)

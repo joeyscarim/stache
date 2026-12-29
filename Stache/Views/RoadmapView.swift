@@ -48,7 +48,7 @@ enum Roadmap {
         RoadmapSection(title: "AI on your Mac", symbol: "sparkles", ideas: [
             RoadmapIdea(
                 title: "Siri voices and language downloads",
-                summary: "Each Siri voice, dictation and translation language macOS downloaded, with where to remove it. The Apple Intelligence page shows their total today.",
+                summary: "Each Siri voice, dictation and translation language macOS downloaded, with where to remove it.",
                 symbol: "waveform", status: .limited,
                 note: "Stored with macOS's system assets"),
             RoadmapIdea(

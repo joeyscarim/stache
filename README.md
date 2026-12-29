@@ -17,7 +17,6 @@
   - **Projects**: `node_modules`, `target`, `.build`, `.venv` and other build folders across your code, like npkill for every language.
   - **Package Caches**: npm, pnpm, Yarn, pip, uv, Cargo, Go, Maven, Docker and more.
 - **AI**
-  - **Apple Intelligence**: how much space macOS's on-device models take, and switches for Siri's menu items and writing buttons.
   - **AI Agents**: Claude Code and Codex sessions, T3 Code worktrees, agent caches and local models.
 - **Mac**
   - **Maintenance**: leftover app, browser and system caches, logs, crash reports, the Trash, and upkeep tasks like rebuilding Spotlight.

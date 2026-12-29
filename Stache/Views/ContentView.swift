@@ -54,8 +54,6 @@ struct ContentView: View {
                 }
             case .planned(let page):
                 PlannedView(page: page)
-            case .appleIntelligence:
-                AppleIntelligenceView(model: model.appleIntelligence)
             case .allApps:
                 AllAppsView(model: model)
             case .roadmap:
@@ -93,8 +91,6 @@ private struct SidebarRow: View {
             }
         case .planned(let planned):
             SidebarLabel(title: planned.title, symbol: planned.symbol, isPlanned: true)
-        case .appleIntelligence:
-            SidebarLabel(title: "Apple Intelligence", symbol: "apple.intelligence")
         case .allApps:
             SidebarLabel(title: "All Apps", symbol: "square.grid.2x2")
                 .badge(model.appUpdates.updateCount + model.appStoreUpdates.updateCount
