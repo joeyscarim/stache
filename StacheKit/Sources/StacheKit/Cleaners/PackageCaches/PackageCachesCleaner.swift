@@ -113,7 +113,6 @@ public struct PackageCachesCleaner: Cleaner {
         var places: [Place] = [
             // JavaScript
             Place(category: C.javascript, title: "npm cache", subtitle: "Packages npm downloaded", url: npm.appending(path: "_cacache")),
-            Place(category: C.javascript, title: "npx packages", subtitle: "Tools run with npx", url: npm.appending(path: "_npx")),
             Place(category: C.javascript, title: "npm logs", subtitle: "Logs from npm commands", url: npm.appending(path: "_logs"), symbol: "doc.text", safety: .permanent),
             Place(category: C.javascript, title: "pnpm metadata cache", subtitle: "Package information pnpm downloaded", url: caches.appending(path: "pnpm")),
             Place(category: C.javascript, title: "Yarn cache", subtitle: "Packages Yarn 1 downloaded", url: caches.appending(path: "Yarn")),
@@ -165,9 +164,11 @@ public struct PackageCachesCleaner: Cleaner {
         return places
     }
 
+    private var npx: URL { npm.appending(path: "_npx") }
+
     /// Folders whose subfolders are listed one by one, like each Playwright browser.
     private var versionedParents: [URL] {
-        pnpmStores + [caches.appending(path: "ms-playwright"), caches.appending(path: "Cypress")]
+        pnpmStores + [npx, caches.appending(path: "ms-playwright"), caches.appending(path: "Cypress")]
     }
 
     public var allowedRoots: [URL] {
@@ -181,6 +182,7 @@ public struct PackageCachesCleaner: Cleaner {
         ScanStream.run([
             ScanSource("package caches") { findPlaces() },
             ScanSource("pnpm stores") { findPnpmStores() },
+            ScanSource("npx packages") { findNpxPackages() },
             ScanSource("browsers") { findBrowsers() },
             ScanSource("Go modules") { findGoModules() },
             ScanSource("Docker", findings: { await findDocker() }),
@@ -215,6 +217,28 @@ public struct PackageCachesCleaner: Cleaner {
                     badges: isOld ? [Badge("Old version", tone: .good, help: "Newer pnpm versions use \(newest ?? "a newer store").")] : [],
                     action: .files([version]), isOlderVersion: isOld))
             }
+        }
+    }
+
+    /// npx installs each tool it runs into its own folder, named by a hash of what was asked
+    /// for: `npx next@canary` and `npx next@16` get separate copies. Each folder's
+    /// package.json names the packages, so each is listed as its own row.
+    func findNpxPackages() -> [Candidate] {
+        let found = LocalFiles.folders(in: npx).map { folder -> (folder: URL, package: NpxPackage, lastUsed: Date?) in
+            (folder, NpxPackage(folder: folder), LocalFiles.newestModification(in: folder))
+        }
+        let copies = Dictionary(grouping: found, by: \.package.title)
+        return found.map { folder, package, lastUsed in
+            let others = copies[package.title, default: []].filter { $0.folder != folder }
+            // A copy is a duplicate when another copy of the same package changed more recently.
+            let isDuplicate = others.contains { ($0.lastUsed ?? .distantPast, $0.folder.path) > (lastUsed ?? .distantPast, folder.path) }
+            return Candidate(CleanableItem(
+                id: folder.path, categoryID: Category.javascript,
+                title: package.title, subtitle: package.subtitle,
+                symbol: "shippingbox", lastUsed: lastUsed, safety: .redownloads,
+                badges: isDuplicate ? [Badge("Duplicate", tone: .good,
+                                             help: "npx downloaded \(package.title) \(others.count + 1) times, for different versions or tags. The copy changed most recently isn't marked.")] : [],
+                action: .files([folder]), isOlderVersion: isDuplicate))
         }
     }
 
@@ -309,6 +333,44 @@ public struct PackageCachesCleaner: Cleaner {
             return Candidate(item, measure: [])
         }
         return ScanFindings(candidates)
+    }
+}
+
+// MARK: - npx
+
+/// What an npx folder holds, read from its package.json: `{"dependencies": {"next": "^16"},
+/// "_npx": {"packages": ["next@canary"]}}`.
+struct NpxPackage {
+    var title: String
+    var subtitle: String
+
+    init(folder: URL) {
+        let json = (try? Data(contentsOf: folder.appending(path: "package.json")))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        let names = ((json?["dependencies"] as? [String: Any])?.keys).map { $0.sorted() } ?? []
+        let asked = ((json?["_npx"] as? [String: Any])?["packages"] as? [String]) ?? []
+        guard let first = names.first else {
+            title = "npx package"
+            subtitle = "An npx download that didn't finish"
+            return
+        }
+        title = names.joined(separator: ", ")
+
+        var parts: [String] = []
+        if names.count == 1, let version = Self.version(of: first, in: folder) {
+            parts.append("Version \(version)")
+        }
+        // Show what was typed when it says more than the name, like `next@canary`.
+        let typed = asked.filter { !names.contains($0) }
+        parts.append(typed.isEmpty ? "run with npx" : "run as `npx \(typed.joined(separator: " "))`")
+        let joined = parts.joined(separator: ", ")
+        subtitle = joined.prefix(1).uppercased() + joined.dropFirst()
+    }
+
+    private static func version(of name: String, in folder: URL) -> String? {
+        let url = folder.appending(path: "node_modules").appending(path: name).appending(path: "package.json")
+        return (try? Data(contentsOf: url))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["version"] as? String
     }
 }
 

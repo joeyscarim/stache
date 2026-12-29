@@ -35,7 +35,7 @@ import Testing
         let items = await scan(cleaner(folder, environment: ["CARGO_HOME": folder.url.appending(path: "custom-cargo").path])).items
         let byTitle = Dictionary(items.map { ($0.title, $0.categoryID) }, uniquingKeysWith: { a, _ in a })
         #expect(byTitle == [
-            "npm cache": "javascript", "npx packages": "javascript", "pip cache": "python",
+            "npm cache": "javascript", "npx package": "javascript", "pip cache": "python",
             "Cargo registry": "rust", "Go build cache": "go", "Maven repository": "other",
             "Expo Go downloads": "javascript",
         ])
@@ -56,6 +56,32 @@ import Testing
         #expect(Set(items.filter(\.isOlderVersion).map(\.title)) == [
             "pnpm store v3", "pnpm store v10", "Playwright Chromium", "Cypress 13.6.0",
         ])
+    }
+
+    @Test func eachNpxPackageIsItsOwnRow() async throws {
+        let folder = try TestFolder()
+        func npx(_ hash: String, _ name: String, version: String, asked: String, modified: Date) throws {
+            try Data(#"{"dependencies":{"\#(name)":"^\#(version)"},"_npx":{"packages":["\#(asked)"]}}"#.utf8)
+                .write(to: folder.file(".npm/_npx/\(hash)/package.json"))
+            try Data(#"{"name":"\#(name)","version":"\#(version)"}"#.utf8)
+                .write(to: folder.file(".npm/_npx/\(hash)/node_modules/\(name)/package.json"))
+            for path in [".npm/_npx/\(hash)/package.json", ".npm/_npx/\(hash)"] {
+                try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: folder.url.appending(path: path).path)
+            }
+        }
+        try npx("aaa", "next", version: "16.1.0", asked: "next@canary", modified: .now.addingTimeInterval(-86_400))
+        try npx("bbb", "next", version: "16.1.0", asked: "next@16.1.0", modified: .now)
+        try npx("ccc", "@scope/tool", version: "2.0.0", asked: "@scope/tool", modified: .now)
+
+        let items = await scan(cleaner(folder)).items.sorted { $0.id < $1.id }
+        #expect(items.map(\.title) == ["next", "next", "@scope/tool"])
+        #expect(items.map(\.subtitle) == ["Version 16.1.0, run as `npx next@canary`", "Version 16.1.0, run as `npx next@16.1.0`",
+                                          "Version 2.0.0, run with npx"])
+        #expect(items.map(\.isOlderVersion) == [true, false, false])
+        #expect(items[0].badges.map(\.text) == ["Duplicate"])
+
+        let guardrail = PathGuard(allowedRoots: cleaner(folder).allowedRoots)
+        for item in items { #expect(guardrail.isAllowed(try #require(item.revealURL))) }
     }
 
     @Test func goModulesAreRemovedByGo() async throws {
