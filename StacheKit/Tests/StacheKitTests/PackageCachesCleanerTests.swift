@@ -4,9 +4,9 @@ import Testing
 
 @Suite struct PackageCachesCleanerTests {
     private func cleaner(_ folder: TestFolder, environment: [String: String] = [:], go: String? = nil,
-                         docker: DockerStatus? = nil) -> PackageCachesCleaner {
+                         pnpm: String? = nil, docker: DockerStatus? = nil) -> PackageCachesCleaner {
         PackageCachesCleaner(home: folder.url, environment: environment,
-                             tools: .init(go: go, docker: { docker }))
+                             tools: .init(go: go, pnpm: pnpm, docker: { docker }))
     }
 
     private func scan(_ cleaner: PackageCachesCleaner) async -> (items: [CleanableItem], notices: [String]) {
@@ -49,12 +49,12 @@ import Testing
 
         let items = await scan(cleaner(folder)).items
         let oldTitles = items.filter { $0.badges.map(\.text).contains("Old version") }.map { "\($0.title) \($0.subtitle ?? "")" }
-        #expect(Set(oldTitles) == ["pnpm store v3 Used by an older pnpm", "pnpm store v10 Used by an older pnpm",
+        #expect(Set(oldTitles) == ["Whole store v3 Used by an older pnpm", "Whole store v10 Used by an older pnpm",
                                    "Playwright Chromium Revision 1200"])
         #expect(items.contains { $0.title == "Playwright WebKit" && $0.badges.isEmpty })
         #expect(items.first { $0.title == "Cypress 14.1.0" }?.badges.map(\.text) == ["Newest"])
         #expect(Set(items.filter(\.isOlderVersion).map(\.title)) == [
-            "pnpm store v3", "pnpm store v10", "Playwright Chromium", "Cypress 13.6.0",
+            "Whole store v3", "Whole store v10", "Playwright Chromium", "Cypress 13.6.0",
         ])
     }
 
@@ -83,6 +83,35 @@ import Testing
 
         let guardrail = PathGuard(allowedRoots: cleaner(folder).allowedRoots)
         for item in items { #expect(guardrail.isAllowed(try #require(item.revealURL))) }
+    }
+
+    @Test func storesWithDeletedProjectsCanBePruned() async throws {
+        let folder = try TestFolder()
+        let store = folder.url.appending(path: "Library/pnpm/store")
+        try folder.file("Library/pnpm/store/v10/files/a")
+        try folder.file("Library/pnpm/store/v11/files/a")
+        try folder.file("projects/kept/package.json")
+        let projects = store.appending(path: "v11/projects")
+        try FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
+        for (link, target) in [("aaa", "../../../../../projects/kept"), ("bbb", "../../../../../projects/deleted"), ("ccc", "/private/tmp/gone-for-good")] {
+            try FileManager.default.createSymbolicLink(atPath: projects.appending(path: link).path, withDestinationPath: target)
+        }
+
+        let prune = try #require(await scan(cleaner(folder, pnpm: "/opt/homebrew/bin/pnpm")).items.first { $0.title == "Unused pnpm packages" })
+        #expect(prune.subtitle?.hasPrefix("2 of 3 projects") == true)
+        #expect(prune.action == .command(executable: "/opt/homebrew/bin/pnpm", arguments: ["store", "prune", "--store-dir", store.path]))
+        #expect(prune.isSelectable)
+
+        #expect(prune.group?.title == "pnpm store")
+        let stores = await scan(cleaner(folder)).items.filter { $0.group?.title == "pnpm store" }.map(\.title)
+        #expect(Set(stores) == ["Unused pnpm packages", "Whole store v10", "Whole store v11"])
+
+        let withoutPnpm = try #require(await scan(cleaner(folder)).items.first { $0.title == "Unused pnpm packages" })
+        #expect(!withoutPnpm.isSelectable)
+
+        try FileManager.default.removeItem(at: projects.appending(path: "bbb"))
+        try FileManager.default.removeItem(at: projects.appending(path: "ccc"))
+        #expect(!(await scan(cleaner(folder)).items.contains { $0.title == "Unused pnpm packages" }), "Every project is still there")
     }
 
     @Test func goModulesAreRemovedByGo() async throws {

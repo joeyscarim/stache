@@ -78,8 +78,11 @@ struct ItemRow: View {
 
     @ViewBuilder
     private var sizeAndDate: some View {
-        Text(item.usage.allocated.bytesText)
+        // Like Time Machine snapshots or a pnpm prune: what it frees isn't known until it's done.
+        let isUnknown = item.usage.allocated == 0 && item.badges.contains { $0.text == "Size unknown" }
+        Text(isUnknown ? "—" : item.usage.allocated.bytesText)
             .monospacedDigit()
+            .foregroundStyle(isUnknown ? .secondary : .primary)
         if item.usage.isMostlyShared {
             Text("frees \(item.usage.reclaimable.bytesText)")
                 .font(.caption)

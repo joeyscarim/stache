@@ -108,7 +108,7 @@ Streaming rows into a macOS `List` as they're found made AppKit log "Application
 | `AndroidCleaner` | Emulators, system images, SDK packages, Gradle caches and downloads, Android Studio caches and old versions | Files |
 | `HomebrewCleaner` | Download cache, old kegs, unneeded dependencies, installed formulae and casks | Files (cache); `brew cleanup`, `brew uninstall` |
 | `ProjectsCleaner` | Build folders (`node_modules`, `target`, `.build`, `.venv`, …) inside the user's code folders | Files |
-| `PackageCachesCleaner` | npm, pnpm, Yarn, Bun, Deno, pip, uv, Poetry, Cargo, Go, Maven, Composer and other caches; Playwright and Cypress browsers; Docker | Files; `go clean -modcache`, `docker … prune` |
+| `PackageCachesCleaner` | npm, pnpm, Yarn, Bun, Deno, pip, uv, Poetry, Cargo, Go, Maven, Composer and other caches; Playwright and Cypress browsers; Docker | Files; `go clean -modcache`, `pnpm store prune`, `docker … prune` |
 | `MaintenanceCleaner` | App, browser and system caches and logs no other page lists, user and system crash reports, old system logs, the Trash, Time Machine local snapshots, upkeep tasks | Files; `rm` as root, Finder (`empty trash`), `tmutil`, `lsregister`, `qlmanage`, `atsutil`, `diskutil`, `dscacheutil`, `mdutil` |
 | `UninstallerCleaner` | `.leftovers` (the App Leftovers page): files from deleted apps. `.apps` (no page, behind All Apps): installed apps with their support files in `~/Library` | Files |
 | `AIAgentsCleaner` | Claude Code and Codex conversations, T3 Code worktrees and scratch folders, agent caches and logs, Electron app caches, local models | Files; `git worktree remove` (refuses dirty worktrees) |
@@ -135,7 +135,7 @@ Root-owned files in `MaintenanceCleaner`:
 
 `CleanableItem.isOlderVersion` marks an item that has a newer version of the same thing on disk (device support per platform, SDK packages per kind, Gradle wrapper versions, old Android Studio versions, old Homebrew kegs, pnpm stores, Playwright revisions, Cypress versions). **Select → Older Versions, Keep Newest** picks them.
 
-`CleanableItem.group` gathers items of one category under a row that opens like a folder, with one checkbox for all of them. The npx packages in `~/.npm/_npx` use it: each hash-named folder is listed by the package its `package.json` names.
+`CleanableItem.group` gathers items of one category under a row that opens like a folder, with one checkbox for all of them. The npx packages in `~/.npm/_npx` use it: each hash-named folder is listed by the package its `package.json` names. So does a pnpm store with more than one row: its layout versions, and "Unused pnpm packages" (`pnpm store prune`, offered when a link in the store's `projects` folder leads to a deleted project).
 
 How `MaintenanceCleaner` avoids listing things twice:
 - **Other pages' paths are skipped.** `Cleaners.all()` passes it every other cleaner's `claimedPaths` (read at scan time), plus what App Leftovers lists (`UninstallerCleaner.leftoverFiles()`). A folder that holds a claimed path is opened and its other entries listed instead, so `Caches/Google` gives Chrome to Browser Caches and leaves Android Studio's folders to the Android page.

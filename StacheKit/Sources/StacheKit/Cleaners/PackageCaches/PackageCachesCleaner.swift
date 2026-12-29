@@ -54,17 +54,25 @@ public struct PackageCachesCleaner: Cleaner {
     public struct Tools: Sendable {
         /// The `go` executable, used to remove the read-only module cache.
         public var go: String?
+        /// The `pnpm` executable, used to prune packages no project uses.
+        public var pnpm: String?
         /// Docker's disk usage, or nil if Docker isn't installed.
         public var docker: @Sendable () async -> DockerStatus?
 
-        public init(go: String?, docker: @escaping @Sendable () async -> DockerStatus?) {
+        public init(go: String?, pnpm: String? = nil, docker: @escaping @Sendable () async -> DockerStatus?) {
             self.go = go
+            self.pnpm = pnpm
             self.docker = docker
         }
 
         public static func live(home: URL) -> Tools {
-            Tools(go: Executables.find("go", home: home, extra: ["/usr/local/go/bin"]),
-                  docker: { await Docker.status(home: home) })
+            let environment = ProcessInfo.processInfo.environment
+            return Tools(go: Executables.find("go", home: home, extra: ["/usr/local/go/bin"]),
+                         pnpm: Executables.find("pnpm", home: home, extra: [
+                             environment["PNPM_HOME"], home.appending(path: "Library/pnpm").path,
+                             home.appending(path: ".local/share/pnpm").path,
+                         ].compactMap { $0 }),
+                         docker: { await Docker.status(home: home) })
         }
     }
 
@@ -207,7 +215,8 @@ public struct PackageCachesCleaner: Cleaner {
         pnpmStores.flatMap { store -> [Candidate] in
             let versions = LocalFiles.folders(in: store).filter { $0.lastPathComponent.wholeMatch(of: /v\d+/) != nil }
             let newest = versions.map(\.lastPathComponent).max { $0.compare($1, options: .numeric) == .orderedAscending }
-            return versions.map { version in
+            let prune = versions.first { $0.lastPathComponent == newest }.flatMap { pnpmPrune(store: store, version: $0) }
+            var candidates = [prune].compactMap { $0 } + versions.map { version in
                 let isOld = versions.count > 1 && version.lastPathComponent != newest
                 return Candidate(CleanableItem(
                     id: version.path, categoryID: Category.javascript,
@@ -217,6 +226,17 @@ public struct PackageCachesCleaner: Cleaner {
                     badges: isOld ? [Badge("Old version", tone: .good, help: "Newer pnpm versions use \(newest ?? "a newer store").")] : [],
                     action: .files([version]), isOlderVersion: isOld))
             }
+            // Pruning has no size, so it would sort far from the store: keep them together.
+            if candidates.count > 1 {
+                let group = ItemGroup(id: store.path, title: "pnpm store",
+                                      subtitle: "Packages pnpm installs into projects from", symbol: "shippingbox")
+                for index in candidates.indices {
+                    candidates[index].item.group = group
+                    // "pnpm store v11" under "pnpm store" says it twice; this sets it apart from pruning.
+                    candidates[index].item.title = candidates[index].item.title.replacingOccurrences(of: "pnpm store ", with: "Whole store ")
+                }
+            }
+            return candidates
         }
     }
 
@@ -241,6 +261,26 @@ public struct PackageCachesCleaner: Cleaner {
                                              help: "npx downloaded \(package.title) \(others.count + 1) times, for different versions or tags. The copy changed most recently isn't marked.")] : [],
                 action: .files([folder]), isOlderVersion: isDuplicate, group: group))
         }
+    }
+
+    /// pnpm links each project that installs from the store in its `projects` folder.
+    /// When projects are deleted, the packages only they used stay in the store until
+    /// `pnpm store prune` removes them. pnpm doesn't say how much that frees.
+    func pnpmPrune(store: URL, version: URL) -> Candidate? {
+        let projects = LocalFiles.contents(of: version.appending(path: "projects"))
+        // A link whose project folder was deleted no longer leads anywhere.
+        let gone = projects.filter { !LocalFiles.exists($0) }.count
+        guard gone > 0 else { return nil }
+        let action: CleanAction = .command(executable: tools.pnpm ?? "/usr/bin/false",
+                                           arguments: ["store", "prune", "--store-dir", store.path])
+        return Candidate(CleanableItem(
+            id: version.path + "#prune", categoryID: Category.javascript,
+            title: "Unused pnpm packages",
+            subtitle: "\(gone) of \(projects.count) projects that installed from the store are gone. Removed with `pnpm store prune`",
+            symbol: "scissors", safety: .redownloads,
+            badges: [Badge("Size unknown", help: "pnpm doesn't say how much pruning frees until it's done. The store keeps what the remaining projects use.")],
+            action: action, disabledReason: tools.pnpm == nil ? "pnpm isn't installed, so its store can't be pruned." : nil),
+            measure: [])
     }
 
     /// Playwright keeps `chromium-1243`, `firefox-1543`, …; Cypress keeps one folder per version.
