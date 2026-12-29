@@ -133,10 +133,11 @@ final class CleanerModel: Identifiable {
     // MARK: Lists and totals
 
     /// Every category in the cleaner's order, each sorted by the chosen order. Empty ones
-    /// are kept, so the page always shows everything it checks and where it would appear.
+    /// are kept, so the page always shows everything it checks, but they sit below the ones
+    /// with something in them.
     var sections: [Section] {
         let byCategory = Dictionary(grouping: items, by: \.categoryID)
-        return cleaner.categories.map { category in
+        let sections = cleaner.categories.map { category in
             let items = byCategory[category.id] ?? []
             // Tasks have no size or date, so they keep a steady order by name.
             let isTasks = items.allSatisfy(\.isTask)
@@ -151,6 +152,7 @@ final class CleanerModel: Identifiable {
             rows.sort(by: order)
             return Section(category: category, items: rows.flatMap(\.items), rows: rows)
         }
+        return sections.filter { !$0.items.isEmpty } + sections.filter(\.items.isEmpty)
     }
 
     private func areInOrder(_ a: Row, _ b: Row) -> Bool {
