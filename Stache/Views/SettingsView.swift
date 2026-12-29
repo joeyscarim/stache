@@ -202,7 +202,7 @@ private struct GeneralSettings: View {
             .pickerStyle(.radioGroup)
             .padding(.top, 8)
 
-            Text("For apps that update with Sparkle. Stable offers what each app's own updater offers; beta also offers the betas apps publish for testing, marked Beta on All Apps.")
+            Text("For apps that update with Sparkle. Stable offers what each app's own updater offers; beta also offers the betas apps publish for testing, marked Beta on the Apps page.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

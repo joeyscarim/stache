@@ -4,7 +4,7 @@ import StacheKit
 
 /// What `brew upgrade` would update, and upgrades in progress. Nothing is checked until asked.
 /// The Homebrew page's Updates section shows command-line tools and casks without an app
-/// (runtimes, SDKs, fonts); apps from casks are on All Apps, with every other app.
+/// (runtimes, SDKs, fonts); apps from casks are on the Apps page, with every other app.
 @Observable
 final class HomebrewUpdatesModel {
     enum State: Equatable {
@@ -45,7 +45,7 @@ final class HomebrewUpdatesModel {
 
     // MARK: Lists
 
-    /// Casks that installed an app, which All Apps shows.
+    /// Casks that installed an app, which the Apps page shows.
     var apps: [BrewUpdate] { updates.filter { $0.kind == .cask && $0.appURL != nil } }
     /// Casks with no app, like a JDK or an SDK.
     var otherCasks: [BrewUpdate] { updates.filter { $0.kind == .cask && $0.appURL == nil } }
@@ -73,7 +73,7 @@ final class HomebrewUpdatesModel {
         (otherCasks + tools).filter { !$0.isPinned && states[$0.id] != .updated }.count
     }
 
-    /// Updates for apps from casks, for All Apps.
+    /// Updates for apps from casks, for the Apps page.
     var appUpdateCount: Int {
         apps.filter { !$0.isPinned && states[$0.id] != .updated }.count
     }
@@ -105,7 +105,7 @@ final class HomebrewUpdatesModel {
 
     // MARK: Apps installed with Homebrew
 
-    /// Installed casks that have an app, by the app's path. For the All Apps page.
+    /// Installed casks that have an app, by the app's path. For the Apps page.
     private(set) var caskApps: [String: BrewCask] = [:]
     /// Casks whose app was deleted outside Homebrew, which Homebrew still lists.
     private(set) var deletedCaskApps: [BrewCask] = []
@@ -160,7 +160,7 @@ final class HomebrewUpdatesModel {
     }
 
     /// Every tool and cask on the Homebrew page, then the dependencies nothing upgraded
-    /// along the way. Apps are left for All Apps.
+    /// along the way. Apps are left for the Apps page.
     func updateAll() {
         update(upgradableOnPage)
         let dependencies = dependenciesLeft.filter { states[$0.id]?.isActive != true }

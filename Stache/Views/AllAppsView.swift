@@ -57,7 +57,7 @@ struct AllAppsView: View {
 
     var body: some View {
         content
-            .navigationTitle("All Apps")
+            .navigationTitle("Apps")
             .navigationSubtitle(subtitle)
             .searchable(text: $search, placement: .toolbar, prompt: "Search Apps")
             .toolbar {

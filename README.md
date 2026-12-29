@@ -16,12 +16,10 @@
   - **Homebrew**: updates for command-line tools and other packages, with Update All, plus the download cache, old versions, unneeded dependencies, apps deleted outside Homebrew that it still lists, and every formula and cask by size.
   - **Projects**: `node_modules`, `target`, `.build`, `.venv` and other build folders across your code, like npkill for every language.
   - **Package Caches**: npm, pnpm, Yarn, pip, uv, Cargo, Go, Maven, Docker and more.
-- **AI**
   - **AI Agents**: Claude Code and Codex sessions, T3 Code worktrees, agent caches and local models.
 - **Mac**
   - **Maintenance**: leftover app, browser and system caches, logs, crash reports, the Trash, and upkeep tasks like rebuilding Spotlight.
-- **Apps**
-  - **All Apps**: every app in one list, with its size and when you last opened it, and uninstalling with its preferences, caches and containers. Apps update from here too: Homebrew apps with brew, Sparkle apps installed in place (checked against the developer's signature), and App Store apps in the App Store.
+  - **Apps**: every app in one list, with its size and when you last opened it, and uninstalling with its preferences, caches and containers. Apps update from here too: Homebrew apps with brew, Sparkle apps installed in place (checked against the developer's signature), and App Store apps in the App Store.
   - **App Leftovers**: settings, caches and containers that deleted apps left behind.
 
 ## Install

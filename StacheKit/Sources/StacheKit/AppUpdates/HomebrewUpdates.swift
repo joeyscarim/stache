@@ -49,7 +49,7 @@ public enum BrewRunResult: Sendable, Equatable {
 ///
 /// Checking runs `brew update` to refresh Homebrew's package list, then `brew outdated`,
 /// so the answer is exactly Homebrew's own. Casks that update themselves (`auto_updates`)
-/// are left out, as `brew outdated` does by default; All Apps updates them through Sparkle instead.
+/// are left out, as `brew outdated` does by default; the Apps page updates them through Sparkle instead.
 public struct HomebrewUpdates: Sendable {
     let brew: Brew
     /// An app's version, from its Info.plist. Replaceable in tests.

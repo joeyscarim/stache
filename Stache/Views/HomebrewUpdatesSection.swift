@@ -4,10 +4,10 @@ import SwiftUI
 
 /// The Homebrew page's updates: command-line tools and other packages installed with Homebrew
 /// that have an update, and a button to run `brew upgrade` for each. Apps from casks are
-/// updated on All Apps. Nothing here has an app, so updating never needs to quit one.
+/// updated on the Apps page. Nothing here has an app, so updating never needs to quit one.
 struct HomebrewUpdatesSection: View {
     let model: HomebrewUpdatesModel
-    /// Opens All Apps, where apps from casks are updated.
+    /// Opens the Apps page, where apps from casks are updated.
     let showApps: () -> Void
     /// A long list starts folded, so it doesn't push the storage categories off the page.
     @State private var isExpanded = false
@@ -105,13 +105,13 @@ private struct Intro: View {
 
     private var detail: String {
         if let checked = model.lastChecked, !model.isChecking {
-            return "Checked at \(checked.formatted(date: .omitted, time: .shortened)). Apps installed with Homebrew update on All Apps, with every other app."
+            return "Checked at \(checked.formatted(date: .omitted, time: .shortened)). Apps installed with Homebrew update on the Apps page, with every other app."
         }
-        return "Checking runs brew update to refresh Homebrew's list of packages, then lists the command-line tools and other packages brew upgrade would update. Apps installed with Homebrew update on All Apps."
+        return "Checking runs brew update to refresh Homebrew's list of packages, then lists the command-line tools and other packages brew upgrade would update. Apps installed with Homebrew update on the Apps page."
     }
 }
 
-/// Apps from casks with updates, which All Apps updates alongside every other app.
+/// Apps from casks with updates, which the Apps page updates alongside every other app.
 private struct AppsElsewhereRow: View {
     let apps: [BrewUpdate]
     let onShow: () -> Void
@@ -129,13 +129,13 @@ private struct AppsElsewhereRow: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(apps.count == 1 ? "1 app has an update" : "\(apps.count) apps have updates")
-                Text(apps.map(\.title).formatted(.list(type: .and)) + " · Update them on All Apps")
+                Text(apps.map(\.title).formatted(.list(type: .and)) + " · Update them on the Apps page")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
             Spacer(minLength: 12)
-            Button("Show in All Apps", action: onShow)
+            Button("Show in Apps", action: onShow)
                 .controlSize(.small)
         }
         .padding(.vertical, 3)

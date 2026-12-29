@@ -156,7 +156,7 @@ public struct CleanCategory: Identifiable, Sendable, Hashable {
     public var title: String
     public var summary: String
     public var symbol: String
-    /// False for things that aren't clutter, like installed apps (behind All Apps) or upkeep tasks.
+    /// False for things that aren't clutter, like installed apps (behind the Apps page) or upkeep tasks.
     /// Their size is shown on the page but left out of the cleanable totals.
     public var countsAsCleanable: Bool
 

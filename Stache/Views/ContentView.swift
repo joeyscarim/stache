@@ -92,7 +92,7 @@ private struct SidebarRow: View {
         case .planned(let planned):
             SidebarLabel(title: planned.title, symbol: planned.symbol, isPlanned: true)
         case .allApps:
-            SidebarLabel(title: "All Apps", symbol: "square.grid.2x2")
+            SidebarLabel(title: "Apps", symbol: "square.grid.2x2")
                 .badge(model.appUpdates.updateCount + model.appStoreUpdates.updateCount
                        + model.homebrewUpdates.appUpdateCount)
         case .overview, .roadmap:

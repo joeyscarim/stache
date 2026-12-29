@@ -38,7 +38,7 @@ final class AppModel {
     }
 
     let cleaners: [CleanerModel]
-    /// Installed apps and what removing each takes, for All Apps. Not a page of its own, so it's
+    /// Installed apps and what removing each takes, for the Apps page. Not a page of its own, so it's
     /// not among `cleaners` and stays out of the Overview.
     let appsCleaner: CleanerModel
     let appUpdates = AppUpdatesModel()
@@ -106,10 +106,8 @@ final class AppModel {
 
     /// Sidebar order. Cleaners and planned pages are placed by ID.
     private static let layout: [(title: String, ids: [String])] = [
-        ("Developer", ["xcode", "android", "homebrew", "projects", "package-caches"]),
-        ("AI", ["ai-agents"]),
-        ("Mac", ["maintenance"]),
-        ("Apps", ["all-apps", "app-leftovers"]),
+        ("Developer", ["xcode", "android", "homebrew", "projects", "package-caches", "ai-agents"]),
+        ("Mac", ["maintenance", "all-apps", "app-leftovers"]),
     ]
 
     init(cleaners: [any Cleaner] = Cleaners.all(), apps: any Cleaner = UninstallerCleaner(.apps)) {

@@ -4,7 +4,7 @@ import Foundation
 /// Removes apps together with their settings, caches and support files, and finds
 /// files left behind by apps that are no longer installed.
 ///
-/// It runs in two parts: `.apps` measures installed apps for the All Apps page, and
+/// It runs in two parts: `.apps` measures installed apps for the Apps page, and
 /// `.leftovers` is the App Leftovers page. `.both` does everything in one scan.
 ///
 /// Files are matched to apps by bundle ID: `~/Library/Caches/com.example.App` belongs to
