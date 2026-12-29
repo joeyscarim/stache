@@ -303,5 +303,32 @@ final class CleanerModel: Identifiable {
         lastResult = result
         listGeneration += 1
         onClean?(result)
+        refreshQuietly()
+    }
+
+    /// Scans again without clearing the list, so the rows a clean left are up to date: a
+    /// runtime's count of simulators after one is deleted, a size that changed, a row that
+    /// appeared. The list changes once, when the scan is done.
+    private func refreshQuietly() {
+        guard !isScanning else { return }
+        scanTask?.cancel()
+        scanTask = Task {
+            var fresh: [CleanableItem] = []
+            var freshNotices: [String] = []
+            for await event in cleaner.scan() {
+                switch event {
+                case .item(let item): fresh.append(item)
+                case .notice(let notice): freshNotices.append(notice)
+                }
+            }
+            guard !Task.isCancelled, !isCleaning else { return }
+            // Rebuilding the list resets its scrolling, so only do it when rows came or went.
+            let rowsChanged = Set(fresh.map(\.id)) != Set(items.map(\.id))
+            items = fresh
+            notices = freshNotices
+            selection.formIntersection(fresh.map(\.id))
+            phase = .scanned(.now)
+            if rowsChanged { listGeneration += 1 }
+        }
     }
 }
