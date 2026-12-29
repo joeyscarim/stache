@@ -30,6 +30,13 @@ public enum Shell {
             process.standardOutput = out
             process.standardError = err
             process.standardInput = FileHandle.nullDevice
+            // Not waitUntilExit: it waits on this thread's run loop and can miss the exit,
+            // leaving Stache waiting forever on a tool that has already finished.
+            let (exits, exited) = AsyncStream<Int32>.makeStream()
+            process.terminationHandler = { process in
+                exited.yield(process.terminationStatus)
+                exited.finish()
+            }
             try process.run()
             if let timeout {
                 let seconds = Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18
@@ -42,8 +49,9 @@ public enum Shell {
             async let errorData = Task.detached { err.fileHandleForReading.readDataToEndOfFile() }.value
             let data = out.fileHandleForReading.readDataToEndOfFile()
             let errors = await errorData
-            process.waitUntilExit()
-            return Output(status: process.terminationStatus, data: data,
+            var status: Int32 = -1
+            for await code in exits { status = code }
+            return Output(status: status, data: data,
                           errorText: String(decoding: errors, as: UTF8.self))
         }.value
     }
