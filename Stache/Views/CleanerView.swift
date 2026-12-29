@@ -113,9 +113,25 @@ struct CleanerView<Header: View>: View {
                 model.toggleExpanded(section.category)
             }
             if model.isExpanded(section.category) && !section.items.isEmpty {
-                ForEach(section.items) { item in
-                    ItemRow(item: item, isSelected: model.isSelected(item)) { model.toggle(item) }
-                        .padding(.leading, 28)
+                ForEach(section.rows) { row in
+                    switch row {
+                    case .item(let item):
+                        ItemRow(item: item, isSelected: model.isSelected(item)) { model.toggle(item) }
+                            .padding(.leading, 28)
+                    case .group(let group, let items):
+                        // The chevron sits left of the checkbox, so the checkbox lines up with its neighbours'.
+                        GroupRow(group: group, items: items, selection: $model.selection,
+                                 isExpanded: model.isExpanded(group)) {
+                            model.toggleExpanded(group)
+                        }
+                        .padding(.leading, 6)
+                        if model.isExpanded(group) {
+                            ForEach(items) { item in
+                                ItemRow(item: item, isSelected: model.isSelected(item)) { model.toggle(item) }
+                                    .padding(.leading, 56)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -322,6 +338,90 @@ private struct CategoryRow: View {
 
     private var itemBindings: [Binding<Bool>] {
         section.selectableIDs.map { id in
+            Binding(
+                get: { selection.contains(id) },
+                set: { isOn in
+                    if isOn { selection.insert(id) } else { selection.remove(id) }
+                })
+        }
+    }
+}
+
+/// Items gathered under one row, like a folder: a checkbox for all of them, its total,
+/// and opened to show each one.
+private struct GroupRow: View {
+    let group: ItemGroup
+    let items: [CleanableItem]
+    @Binding var selection: Set<CleanableItem.ID>
+    let isExpanded: Bool
+    let toggleExpanded: () -> Void
+
+    private var total: Int64 { items.reduce(0) { $0 + $1.usage.allocated } }
+    private var lastUsed: Date? { items.compactMap(\.lastUsed).max() }
+    /// Shown when every item is equally safe to remove.
+    private var safety: Safety? { Set(items.map(\.safety)).count == 1 ? items.first?.safety : nil }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                .frame(width: 12)
+
+            Toggle(sources: itemBindings, isOn: \.self) { EmptyView() }
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                .disabled(itemBindings.isEmpty)
+
+            Image(systemName: group.symbol)
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .frame(width: 28)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(group.title)
+                        .lineLimit(1)
+                    Text(items.count == 1 ? "1 item" : "\(items.count) items")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let subtitle = group.subtitle {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 12)
+
+            if let safety {
+                SafetyIcon(safety: safety)
+            }
+
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(total.bytesText)
+                    .monospacedDigit()
+                if let lastUsed {
+                    Text(lastUsed, format: .relative(presentation: .named))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .help("Last used \(lastUsed.formatted(date: .abbreviated, time: .shortened))")
+                }
+            }
+            .frame(minWidth: 90, alignment: .trailing)
+        }
+        .padding(.vertical, 3)
+        .contentShape(.rect)
+        .onTapGesture { withAnimation(.snappy(duration: 0.2)) { toggleExpanded() } }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(isExpanded ? "Collapse" : "Expand")
+    }
+
+    private var itemBindings: [Binding<Bool>] {
+        items.filter(\.isSelectable).map(\.id).map { id in
             Binding(
                 get: { selection.contains(id) },
                 set: { isOn in

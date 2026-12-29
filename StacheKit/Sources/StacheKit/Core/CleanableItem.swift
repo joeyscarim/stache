@@ -23,6 +23,9 @@ public struct CleanableItem: Identifiable, Sendable, Hashable {
     /// A newer version of the same thing is on disk too, like an older iOS device support
     /// folder or Gradle version. "Select Older Versions" picks these.
     public var isOlderVersion: Bool
+    /// Items with the same group are listed together under one row that opens to show
+    /// them, like each npx package under "npx packages".
+    public var group: ItemGroup?
 
     public init(
         id: String,
@@ -37,7 +40,8 @@ public struct CleanableItem: Identifiable, Sendable, Hashable {
         action: CleanAction,
         disabledReason: String? = nil,
         isTask: Bool = false,
-        isOlderVersion: Bool = false
+        isOlderVersion: Bool = false,
+        group: ItemGroup? = nil
     ) {
         self.id = id
         self.categoryID = categoryID
@@ -52,6 +56,7 @@ public struct CleanableItem: Identifiable, Sendable, Hashable {
         self.disabledReason = disabledReason
         self.isTask = isTask
         self.isOlderVersion = isOlderVersion
+        self.group = group
     }
 
     public var isSelectable: Bool { disabledReason == nil }
@@ -92,6 +97,22 @@ public enum Safety: String, Sendable, Hashable, CaseIterable, Comparable {
 }
 
 /// A short tag shown next to an item, like "Project deleted" or "Unavailable".
+/// A row that holds several items of one category, like a folder of them.
+public struct ItemGroup: Sendable, Hashable, Identifiable {
+    public var id: String
+    public var title: String
+    public var subtitle: String?
+    /// SF Symbol name.
+    public var symbol: String
+
+    public init(id: String, title: String, subtitle: String? = nil, symbol: String = "folder") {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.symbol = symbol
+    }
+}
+
 public struct Badge: Sendable, Hashable {
     public enum Tone: Sendable, Hashable { case neutral, good, warning }
 

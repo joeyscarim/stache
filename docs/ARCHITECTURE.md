@@ -135,6 +135,8 @@ Root-owned files in `MaintenanceCleaner`:
 
 `CleanableItem.isOlderVersion` marks an item that has a newer version of the same thing on disk (device support per platform, SDK packages per kind, Gradle wrapper versions, old Android Studio versions, old Homebrew kegs, pnpm stores, Playwright revisions, Cypress versions). **Select → Older Versions, Keep Newest** picks them.
 
+`CleanableItem.group` gathers items of one category under a row that opens like a folder, with one checkbox for all of them. The npx packages in `~/.npm/_npx` use it: each hash-named folder is listed by the package its `package.json` names.
+
 How `MaintenanceCleaner` avoids listing things twice:
 - **Other pages' paths are skipped.** `Cleaners.all()` passes it every other cleaner's `claimedPaths` (read at scan time), plus what App Leftovers lists (`UninstallerCleaner.leftoverFiles()`). A folder that holds a claimed path is opened and its other entries listed instead, so `Caches/Google` gives Chrome to Browser Caches and leaves Android Studio's folders to the Android page.
 - **Caches are sorted by name.** `com.apple.*` and a short list of Apple services go to System Caches, known browser folders to Browser Caches, everything else to App Caches, titled with the app Spotlight finds for its bundle ID. Running apps (from `ps`, mapped to bundle IDs through each `.app`'s Info.plist) can't be selected.

@@ -38,6 +38,9 @@ struct StacheApp: App {
                         for section in page.sections where !page.isExpanded(section.category) {
                             page.toggleExpanded(section.category)
                         }
+                        for case .group(let group, _) in page.sections.flatMap(\.rows) where !page.isExpanded(group) {
+                            page.toggleExpanded(group)
+                        }
                     }
                 }
                 #endif

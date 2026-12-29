@@ -14,11 +14,44 @@ final class CleanerModel: Identifiable {
     struct Section: Identifiable {
         var category: CleanCategory
         var items: [CleanableItem]
+        /// The items as listed: each on its own, or gathered under its group's row.
+        var rows: [Row] = []
         var id: String { category.id }
         var total: Int64 { items.reduce(0) { $0 + $1.usage.allocated } }
         var selectableIDs: [CleanableItem.ID] { items.filter(\.isSelectable).map(\.id) }
         /// Upkeep tasks, like rebuilding Launch Services: they're run, not removed.
         var isTasks: Bool { !items.isEmpty && items.allSatisfy(\.isTask) }
+    }
+
+    /// One line in a category: an item, or a group that opens to show its items.
+    enum Row: Identifiable {
+        case item(CleanableItem)
+        case group(ItemGroup, [CleanableItem])
+
+        var id: String {
+            switch self {
+            case .item(let item): item.id
+            case .group(let group, _): "group:" + group.id
+            }
+        }
+
+        var items: [CleanableItem] {
+            switch self {
+            case .item(let item): [item]
+            case .group(_, let items): items
+            }
+        }
+
+        fileprivate var title: String {
+            switch self {
+            case .item(let item): item.title
+            case .group(let group, _): group.title
+            }
+        }
+
+        fileprivate var size: Int64 { items.reduce(0) { $0 + $1.usage.allocated } }
+        /// A group was last used when its most recently used item was.
+        fileprivate var lastUsed: Date? { items.compactMap(\.lastUsed).max() }
     }
 
     enum SortOrder: String, CaseIterable, Identifiable {
@@ -48,6 +81,8 @@ final class CleanerModel: Identifiable {
     private(set) var listGeneration = 0
     /// Categories opened to show their items. All start closed.
     private(set) var expanded: Set<CleanCategory.ID> = []
+    /// Groups opened to show their items. All start closed.
+    private(set) var expandedGroups: Set<ItemGroup.ID> = []
 
     /// Called after every clean, so the app can refresh disk space and its running total.
     var onClean: ((CleanResult) -> Void)?
@@ -104,20 +139,27 @@ final class CleanerModel: Identifiable {
         return cleaner.categories.map { category in
             let items = byCategory[category.id] ?? []
             // Tasks have no size or date, so they keep a steady order by name.
-            let sorted = items.allSatisfy(\.isTask)
-                ? items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-                : items.sorted(by: areInOrder)
-            return Section(category: category, items: sorted)
+            let isTasks = items.allSatisfy(\.isTask)
+            let byName: (Row, Row) -> Bool = { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+            let order = isTasks ? byName : areInOrder
+            var groups: [ItemGroup: [CleanableItem]] = [:]
+            var rows: [Row] = []
+            for item in items {
+                if let group = item.group { groups[group, default: []].append(item) } else { rows.append(.item(item)) }
+            }
+            rows += groups.map { group, items in .group(group, items.map(Row.item).sorted(by: order).flatMap(\.items)) }
+            rows.sort(by: order)
+            return Section(category: category, items: rows.flatMap(\.items), rows: rows)
         }
     }
 
-    private func areInOrder(_ a: CleanableItem, _ b: CleanableItem) -> Bool {
+    private func areInOrder(_ a: Row, _ b: Row) -> Bool {
         switch sortOrder {
         case .size:
-            return a.usage.allocated > b.usage.allocated
+            return a.size > b.size
         case .leastRecentlyUsed:
             // Never-used and unknown dates first, then oldest.
-            return (a.lastUsed ?? .distantPast, b.usage.allocated) < (b.lastUsed ?? .distantPast, a.usage.allocated)
+            return (a.lastUsed ?? .distantPast, b.size) < (b.lastUsed ?? .distantPast, a.size)
         case .name:
             return a.title.localizedStandardCompare(b.title) == .orderedAscending
         }
@@ -153,6 +195,16 @@ final class CleanerModel: Identifiable {
             expanded.remove(category.id)
         } else {
             expanded.insert(category.id)
+        }
+    }
+
+    func isExpanded(_ group: ItemGroup) -> Bool { expandedGroups.contains(group.id) }
+
+    func toggleExpanded(_ group: ItemGroup) {
+        if expandedGroups.contains(group.id) {
+            expandedGroups.remove(group.id)
+        } else {
+            expandedGroups.insert(group.id)
         }
     }
 

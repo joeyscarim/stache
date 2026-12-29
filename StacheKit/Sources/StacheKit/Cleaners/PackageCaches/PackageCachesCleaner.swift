@@ -228,6 +228,7 @@ public struct PackageCachesCleaner: Cleaner {
             (folder, NpxPackage(folder: folder), LocalFiles.newestModification(in: folder))
         }
         let copies = Dictionary(grouping: found, by: \.package.title)
+        let group = ItemGroup(id: npx.path, title: "npx packages", subtitle: "Tools run with npx", symbol: "shippingbox")
         return found.map { folder, package, lastUsed in
             let others = copies[package.title, default: []].filter { $0.folder != folder }
             // A copy is a duplicate when another copy of the same package changed more recently.
@@ -238,7 +239,7 @@ public struct PackageCachesCleaner: Cleaner {
                 symbol: "shippingbox", lastUsed: lastUsed, safety: .redownloads,
                 badges: isDuplicate ? [Badge("Duplicate", tone: .good,
                                              help: "npx downloaded \(package.title) \(others.count + 1) times, for different versions or tags. The copy changed most recently isn't marked.")] : [],
-                action: .files([folder]), isOlderVersion: isDuplicate))
+                action: .files([folder]), isOlderVersion: isDuplicate, group: group))
         }
     }
 

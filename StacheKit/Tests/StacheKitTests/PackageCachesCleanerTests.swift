@@ -79,6 +79,7 @@ import Testing
                                           "Version 2.0.0, run with npx"])
         #expect(items.map(\.isOlderVersion) == [true, false, false])
         #expect(items[0].badges.map(\.text) == ["Duplicate"])
+        #expect(Set(items.map(\.group?.title)) == ["npx packages"])
 
         let guardrail = PathGuard(allowedRoots: cleaner(folder).allowedRoots)
         for item in items { #expect(guardrail.isAllowed(try #require(item.revealURL))) }
