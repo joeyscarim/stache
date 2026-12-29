@@ -48,7 +48,17 @@ enum ScanCommand {
             let total = found.reduce(0) { $0 + $1.usage.allocated }
             let isTasks = found.allSatisfy(\.isTask)
             out("\n" + Style.bold(category.title) + Style.dim(isTasks ? " (tasks Stache can run)" : " — \(bytes(total))"))
-            for item in found { out(line(for: item)) }
+            // A group, like a project's build folders, prints as a heading with its items under it,
+            // placed where its total puts it.
+            let groups = Dictionary(grouping: found.filter { $0.group != nil }, by: { $0.group! })
+            var rows: [(size: Int64, lines: [String])] = found.filter { $0.group == nil }.map { ($0.usage.allocated, [line(for: $0)]) }
+            for (group, items) in groups {
+                let size = items.reduce(0) { $0 + $1.usage.allocated }
+                let heading = CleanableItem(id: group.id, categoryID: category.id, title: group.title, subtitle: group.subtitle,
+                                            usage: DiskUsage(bytes: size), safety: .rebuilds, action: .files([]))
+                rows.append((size, [line(for: heading)] + items.map { line(for: $0, indent: 4) }))
+            }
+            for row in rows.sorted(by: { $0.size > $1.size }) { row.lines.forEach(out) }
         }
     }
 
@@ -59,21 +69,22 @@ enum ScanCommand {
 
     /// One row: title, subtitle, size and badges. In a narrow terminal, the title and size
     /// go on one line and the subtitle and badges on the next.
-    static func line(for item: CleanableItem) -> String {
+    static func line(for item: CleanableItem, indent: Int = 2) -> String {
+        let margin = String(repeating: " ", count: indent)
         let size = item.isTask || sizeUnknown(item) ? "" : bytes(item.usage.allocated)
         let frees = item.usage.isMostlyShared ? Style.dim(" (frees \(bytes(item.usage.reclaimable)))") : ""
         let badgeTexts = item.badges.map(\.text) + (item.disabledReason.map { [$0] } ?? [])
         let badges = badgeTexts.isEmpty ? "" : Style.yellow("[" + badgeTexts.joined(separator: ", ") + "]")
 
         guard Terminal.isNarrow else {
-            return "  " + pad(item.title, 34) + Style.dim(pad(item.subtitle ?? "", 40)) + padLeft(size, 9) + frees
+            return margin + pad(item.title, 36 - indent) + Style.dim(pad(item.subtitle ?? "", 40)) + padLeft(size, 9) + frees
                 + (badges.isEmpty ? "" : "  " + badges)
         }
         let width = Terminal.width
-        let first = size.isEmpty ? "  " + truncated(item.title, width - 2)
-                                  : "  " + pad(item.title, width - 2 - 10) + padLeft(size, 10)
+        let first = size.isEmpty ? margin + truncated(item.title, width - indent)
+                                  : margin + pad(item.title, width - indent - 10) + padLeft(size, 10)
         let detail = [item.subtitle.map { Style.dim(truncated($0, width - 4)) }, frees.isEmpty ? nil : frees.trimmingCharacters(in: .whitespaces),
                       badges.isEmpty ? nil : badges].compactMap(\.self)
-        return ([first] + detail.map { "    " + $0 }).joined(separator: "\n")
+        return ([first] + detail.map { margin + "  " + $0 }).joined(separator: "\n")
     }
 }

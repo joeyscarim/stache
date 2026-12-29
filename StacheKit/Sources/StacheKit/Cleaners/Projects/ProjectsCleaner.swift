@@ -82,7 +82,7 @@ public struct ProjectsCleaner: Cleaner {
             for entry in entries where entry.isDirectory {
                 let path = directory + "/" + entry.name
                 if let rule = ArtifactRule.match(entry.name, siblings: names, path: path) {
-                    found.append(candidate(for: URL(fileURLWithPath: path), rule: rule, siblings: entries))
+                    found += candidates(for: URL(fileURLWithPath: path), rule: rule, siblings: entries)
                 } else if depth < Self.maxDepth, Self.shouldDescend(into: entry.name) {
                     pending.append((path, depth + 1))
                 }
@@ -101,6 +101,56 @@ public struct ProjectsCleaner: Cleaner {
             return false
         }
         return name != "Library"
+    }
+
+    /// An Xcode `build` folder often holds one DerivedData per kind of build, like
+    /// `build/sim`, `build/device` and `build/unit`, each with its own copy of the Swift
+    /// packages. Those are listed one by one under the project, so a stale one can go alone.
+    private func candidates(for url: URL, rule: ArtifactRule, siblings: [DirectoryEntry]) -> [Candidate] {
+        let whole = candidate(for: url, rule: rule, siblings: siblings)
+        guard rule.splitsIntoParts else { return [whole] }
+        let entries = Self.listDirectory(url.path).filter { $0.name != ".DS_Store" }
+        let folders = entries.filter(\.isDirectory).map { url.appending(path: $0.name) }
+        guard folders.count > 1 else { return [whole] }
+
+        let group = ItemGroup(id: url.path, title: whole.item.title, subtitle: whole.item.subtitle, symbol: whole.item.symbol)
+        func part(id: String, title: String, subtitle: String, symbol: String, lastUsed: Date?,
+                  badges: [Badge], files: [URL]) -> Candidate {
+            Candidate(CleanableItem(id: id, categoryID: rule.category, title: title, subtitle: subtitle, symbol: symbol,
+                                    lastUsed: lastUsed, safety: rule.safety, badges: badges, action: .files(files), group: group))
+        }
+        // "Untouched" describes the project, so each part keeps it; "Recently used" is each part's own.
+        let projectBadges = whole.item.badges.filter { $0.text != "Recently used" }
+        var parts = folders.map { folder in
+            let lastBuilt = Self.lastBuilt(folder)
+            return part(id: folder.path, title: folder.lastPathComponent,
+                        subtitle: "\(url.lastPathComponent)/\(folder.lastPathComponent)", symbol: rule.symbol,
+                        lastUsed: lastBuilt, badges: projectBadges + Self.recentlyUsedBadge(lastBuilt), files: [folder])
+        }
+        // Logs and other loose files at the top of the folder.
+        let files = entries.filter { !$0.isDirectory }.map { url.appending(path: $0.name) }
+        if !files.isEmpty {
+            parts.append(part(
+                id: url.path + "#files",
+                title: files.count == 1 ? files[0].lastPathComponent : "\(files.count) other files",
+                subtitle: files.count == 1 ? url.lastPathComponent : files.map(\.lastPathComponent).sorted().joined(separator: ", "),
+                symbol: "doc", lastUsed: files.compactMap(LocalFiles.modificationDate).max(), badges: [], files: files))
+        }
+        return parts
+    }
+
+    /// When a build folder was last built into: xcodebuild adds a log to `Logs/Build`
+    /// on every build, and the folder's own entries change as it writes.
+    static func lastBuilt(_ folder: URL) -> Date? {
+        let roots = [folder, folder.appending(path: "DerivedData")]
+        let logs = roots.map { $0.appending(path: "Logs/Build") }
+        return (roots.compactMap(LocalFiles.newestModification) + logs.compactMap(LocalFiles.modificationDate)).max()
+    }
+
+    static func recentlyUsedBadge(_ date: Date?) -> [Badge] {
+        guard let date, date > Date.now.addingTimeInterval(-recentlyUsedInterval) else { return [] }
+        return [Badge("Recently used", tone: .warning,
+                      help: "This was built in the last hour. Stop any build using it before cleaning.")]
     }
 
     private func candidate(for url: URL, rule: ArtifactRule, siblings: [DirectoryEntry]) -> Candidate {
@@ -183,6 +233,8 @@ struct ArtifactRule: Sendable {
     var category: String
     var symbol: String
     var safety: Safety
+    /// List each folder inside separately, like the DerivedData folders in an Xcode `build`.
+    var splitsIntoParts = false
 
     static let javascript = ["package.json"]
     static let gradle = ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"]
@@ -205,7 +257,8 @@ struct ArtifactRule: Sendable {
         ArtifactRule(name: ".build", markers: ["Package.swift"], category: C.apple, symbol: "swift", safety: .rebuilds),
         ArtifactRule(name: "Pods", markers: ["Podfile"], category: C.apple, symbol: "shippingbox", safety: .redownloads),
         ArtifactRule(name: "DerivedData", category: C.apple, symbol: "hammer", safety: .rebuilds),
-        ArtifactRule(name: "build", markerExtensions: ["xcodeproj", "xcworkspace"], category: C.apple, symbol: "hammer", safety: .rebuilds),
+        ArtifactRule(name: "build", markerExtensions: ["xcodeproj", "xcworkspace"], category: C.apple, symbol: "hammer", safety: .rebuilds,
+                     splitsIntoParts: true),
 
         ArtifactRule(name: "target", markers: ["Cargo.toml"], category: C.rust, symbol: "gearshape.2", safety: .rebuilds),
 

@@ -79,6 +79,29 @@ import Testing
         #expect(item.id.hasSuffix("/App/build"))
     }
 
+    @Test func xcodeBuildFoldersWithSeveralBuildsListEachOne() async throws {
+        let folder = try TestFolder()
+        try folder.folder("code/Shop/App.xcodeproj")
+        try folder.file("code/Shop/build/sim/SourcePackages/x", bytes: 5000)
+        try folder.file("code/Shop/build/sim/Logs/Build/a.xcactivitylog", bytes: 10)
+        try folder.file("code/Shop/build/unit/Build/x", bytes: 5000)
+        try folder.file("code/Shop/build/build.log", bytes: 10)
+        let old = Calendar.current.date(byAdding: .month, value: -2, to: .now)!
+        for path in ["code/Shop/build/unit", "code/Shop/build/unit/Build"] {
+            try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: folder.url.appending(path: path).path)
+        }
+
+        let items = await scan(folder)
+        #expect(items.map(\.title) == ["build.log", "sim", "unit"])
+        #expect(Set(items.map(\.group?.title)) == ["Shop"])
+        #expect(items.map(\.subtitle) == ["build", "build/sim", "build/unit"])
+        let unit = try #require(items.first { $0.title == "unit" })
+        #expect(unit.lastUsed.map { abs($0.timeIntervalSince(old)) < 2 } == true)
+        #expect(unit.badges.isEmpty, "Not built lately, even though the project was")
+        #expect(items.first { $0.title == "sim" }?.badges.map(\.text) == ["Recently used"])
+        #expect(unit.action == .files([folder.url.appending(path: "code/Shop/build/unit")]))
+    }
+
     @Test func flagsProjectsUntouchedForMonths() async throws {
         let folder = try TestFolder()
         let manifest = try folder.file("code/old/package.json", bytes: 10)
