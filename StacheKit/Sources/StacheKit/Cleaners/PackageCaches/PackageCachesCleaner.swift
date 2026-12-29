@@ -276,14 +276,24 @@ public struct PackageCachesCleaner: Cleaner {
         return Candidate(CleanableItem(
             id: version.path + "#prune", categoryID: Category.javascript,
             title: "Unused pnpm packages",
-            subtitle: "\(gone) of \(projects.count) projects that installed from the store are gone. Removed with `pnpm store prune`",
+            subtitle: Self.pruneSubtitle(gone: gone, kept: projects.count - gone),
             symbol: "scissors", safety: .redownloads,
             badges: [Badge("Size unknown", help: "pnpm doesn't say how much pruning frees until it's done. The store keeps what the remaining projects use.")],
             action: action, disabledReason: tools.pnpm == nil ? "pnpm isn't installed, so its store can't be pruned." : nil),
             measure: [])
     }
 
-    /// Playwright keeps `chromium-1243`, `firefox-1543`, …; Cypress keeps one folder per version.
+    /// "Left behind by 32 deleted projects. Your 5 other projects keep theirs."
+    static func pruneSubtitle(gone: Int, kept: Int) -> String {
+        let left = "Left behind by \(gone) deleted \(gone == 1 ? "project" : "projects")."
+        switch kept {
+        case 0: return left
+        case 1: return left + " Your 1 other project keeps its own."
+        default: return left + " Your \(kept) other projects keep theirs."
+        }
+    }
+
+        /// Playwright keeps `chromium-1243`, `firefox-1543`, …; Cypress keeps one folder per version.
     /// Older revisions are left behind after upgrades.
     func findBrowsers() -> [Candidate] {
         let playwright = LocalFiles.folders(in: caches.appending(path: "ms-playwright")).compactMap { folder -> (URL, String, String)? in

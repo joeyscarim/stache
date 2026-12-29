@@ -98,7 +98,9 @@ import Testing
         }
 
         let prune = try #require(await scan(cleaner(folder, pnpm: "/opt/homebrew/bin/pnpm")).items.first { $0.title == "Unused pnpm packages" })
-        #expect(prune.subtitle?.hasPrefix("2 of 3 projects") == true)
+        #expect(prune.subtitle == "Left behind by 2 deleted projects. Your 1 other project keeps its own.")
+        #expect(PackageCachesCleaner.pruneSubtitle(gone: 32, kept: 5) == "Left behind by 32 deleted projects. Your 5 other projects keep theirs.")
+        #expect(PackageCachesCleaner.pruneSubtitle(gone: 1, kept: 0) == "Left behind by 1 deleted project.")
         #expect(prune.action == .command(executable: "/opt/homebrew/bin/pnpm", arguments: ["store", "prune", "--store-dir", store.path]))
         #expect(prune.isSelectable)
 
