@@ -374,10 +374,16 @@ private struct GroupRow: View {
                 .labelsHidden()
                 .disabled(itemBindings.isEmpty)
 
-            Image(systemName: group.symbol)
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .frame(width: 28)
+            Group {
+                if let icon = group.icon, let image = IconImage.load(icon) {
+                    IconImage(icon: icon, image: image)
+                } else {
+                    Image(systemName: group.symbol)
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 28)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {

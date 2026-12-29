@@ -100,6 +100,48 @@ import Testing
         #expect(unit.badges.isEmpty, "Not built lately, even though the project was")
         #expect(items.first { $0.title == "sim" }?.badges.map(\.text) == ["Recently used"])
         #expect(unit.action == .files([folder.url.appending(path: "code/Shop/build/unit")]))
+
+        try folder.file("code/Shop/build/SourcePackages/workspace-state.json", bytes: 10)
+        try folder.file("code/Shop/build/e2e/testBuy.xcresult/Info.plist", bytes: 10)
+        let more = await scan(folder)
+        let packages = try #require(more.first { $0.title == "SourcePackages" })
+        #expect(packages.subtitle == "Swift packages · build/SourcePackages")
+        #expect(packages.safety == .redownloads)
+        #expect(more.first { $0.title == "e2e" }?.subtitle == "Test results · build/e2e")
+    }
+
+    @Test func xcodeProjectsShowTheirAppIcon() async throws {
+        let folder = try TestFolder()
+        func iconSet(_ path: String, _ json: String, files: [String]) throws {
+            try Data(json.utf8).write(to: folder.file("code/\(path)/Contents.json"))
+            for file in files { try folder.file("code/\(path)/\(file)", bytes: 10) }
+        }
+        // An iOS app: one 1024 image, plus a dark one to skip, and an alternate icon set to skip.
+        try folder.folder("code/Phone/Phone.xcodeproj")
+        try folder.file("code/Phone/build/sim/x", bytes: 5000)
+        try folder.file("code/Phone/build/device/x", bytes: 5000)
+        try iconSet("Phone/Phone/Assets.xcassets/AppIcon.appiconset", #"""
+            {"images":[{"filename":"light.png","idiom":"universal","size":"1024x1024"},
+                       {"filename":"dark.png","idiom":"universal","size":"1024x1024","appearances":[{"appearance":"luminosity","value":"dark"}]}]}
+            """#, files: ["light.png", "dark.png"])
+        try iconSet("Phone/Phone/Assets.xcassets/AppIcon-Ocean.appiconset", #"{"images":[{"filename":"ocean.png","idiom":"universal","size":"1024x1024"}]}"#,
+                    files: ["ocean.png"])
+        // A Mac app: the smallest image that's still sharp at 128 pixels.
+        try folder.folder("code/Desk/Desk.xcodeproj")
+        try folder.file("code/Desk/build/x", bytes: 5000)
+        try iconSet("Desk/Desk/Assets.xcassets/AppIcon.appiconset", #"""
+            {"images":[{"filename":"16.png","idiom":"mac","size":"16x16","scale":"1x"},
+                       {"filename":"64@2x.png","idiom":"mac","size":"64x64","scale":"2x"},
+                       {"filename":"512@2x.png","idiom":"mac","size":"512x512","scale":"2x"}]}
+            """#, files: ["16.png", "64@2x.png", "512@2x.png"])
+
+        let items = await scan(folder)
+        let phone = try #require(items.first { $0.title == "sim" }?.group?.icon)
+        #expect(phone.url.lastPathComponent == "light.png")
+        #expect(phone.isSquare)
+        let desk = try #require(items.first { $0.title == "Desk" }?.icon)
+        #expect(desk.url.lastPathComponent == "64@2x.png")
+        #expect(!desk.isSquare)
     }
 
     @Test func flagsProjectsUntouchedForMonths() async throws {

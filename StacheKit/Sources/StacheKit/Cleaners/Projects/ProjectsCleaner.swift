@@ -107,25 +107,31 @@ public struct ProjectsCleaner: Cleaner {
     /// `build/sim`, `build/device` and `build/unit`, each with its own copy of the Swift
     /// packages. Those are listed one by one under the project, so a stale one can go alone.
     private func candidates(for url: URL, rule: ArtifactRule, siblings: [DirectoryEntry]) -> [Candidate] {
-        let whole = candidate(for: url, rule: rule, siblings: siblings)
+        var whole = candidate(for: url, rule: rule, siblings: siblings)
+        // Xcode projects show their app icon, so they're easy to tell apart.
+        let icon = rule.category == Category.apple ? ProjectIcon.find(in: url.deletingLastPathComponent()) : nil
+        whole.item.icon = icon
         guard rule.splitsIntoParts else { return [whole] }
         let entries = Self.listDirectory(url.path).filter { $0.name != ".DS_Store" }
         let folders = entries.filter(\.isDirectory).map { url.appending(path: $0.name) }
         guard folders.count > 1 else { return [whole] }
 
-        let group = ItemGroup(id: url.path, title: whole.item.title, subtitle: whole.item.subtitle, symbol: whole.item.symbol)
+        let group = ItemGroup(id: url.path, title: whole.item.title, subtitle: whole.item.subtitle, symbol: whole.item.symbol,
+                              icon: icon)
         func part(id: String, title: String, subtitle: String, symbol: String, lastUsed: Date?,
-                  badges: [Badge], files: [URL]) -> Candidate {
+                  badges: [Badge], files: [URL], safety: Safety? = nil) -> Candidate {
             Candidate(CleanableItem(id: id, categoryID: rule.category, title: title, subtitle: subtitle, symbol: symbol,
-                                    lastUsed: lastUsed, safety: rule.safety, badges: badges, action: .files(files), group: group))
+                                    lastUsed: lastUsed, safety: safety ?? rule.safety, badges: badges, action: .files(files), group: group))
         }
         // "Untouched" describes the project, so each part keeps it; "Recently used" is each part's own.
         let projectBadges = whole.item.badges.filter { $0.text != "Recently used" }
         var parts = folders.map { folder in
             let lastBuilt = Self.lastBuilt(folder)
+            let kind = BuildPart(folder)
             return part(id: folder.path, title: folder.lastPathComponent,
-                        subtitle: "\(url.lastPathComponent)/\(folder.lastPathComponent)", symbol: rule.symbol,
-                        lastUsed: lastBuilt, badges: projectBadges + Self.recentlyUsedBadge(lastBuilt), files: [folder])
+                        subtitle: [kind.description, "\(url.lastPathComponent)/\(folder.lastPathComponent)"].compactMap(\.self).joined(separator: " · "),
+                        symbol: kind.symbol ?? rule.symbol, lastUsed: lastBuilt,
+                        badges: projectBadges + Self.recentlyUsedBadge(lastBuilt), files: [folder], safety: kind.safety)
         }
         // Logs and other loose files at the top of the folder.
         let files = entries.filter { !$0.isDirectory }.map { url.appending(path: $0.name) }
@@ -137,6 +143,31 @@ public struct ProjectsCleaner: Cleaner {
                 symbol: "doc", lastUsed: files.compactMap(LocalFiles.modificationDate).max(), badges: [], files: files))
         }
         return parts
+    }
+
+    /// What a folder inside an Xcode `build` folder holds, when it isn't a build.
+    struct BuildPart {
+        var description: String?
+        var symbol: String?
+        var safety: Safety?
+
+        init(_ folder: URL) {
+            let names = LocalFiles.contents(of: folder).map(\.lastPathComponent)
+            if folder.lastPathComponent == "SourcePackages" || names.contains("workspace-state.json") {
+                // Shared by builds through -clonedSourcePackagesDirPath.
+                self.init(description: "Swift packages", symbol: "shippingbox", safety: .redownloads)
+            } else if !names.isEmpty, names.allSatisfy({ $0.hasSuffix(".xcresult") }) {
+                self.init(description: "Test results", symbol: "checklist", safety: .permanent)
+            } else {
+                self.init(description: nil, symbol: nil, safety: nil)
+            }
+        }
+
+        init(description: String?, symbol: String?, safety: Safety?) {
+            self.description = description
+            self.symbol = symbol
+            self.safety = safety
+        }
     }
 
     /// When a build folder was last built into: xcodebuild adds a log to `Logs/Build`

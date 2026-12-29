@@ -62,10 +62,12 @@ struct ItemRow: View {
         }
     }
 
-    /// Apps show their own icon, like Finder; everything else shows its symbol.
+    /// Apps show their own icon, like Finder, and projects their app icon; everything else shows its symbol.
     @ViewBuilder
     private var icon: some View {
-        if let url = item.revealURL, url.pathExtension == "app" {
+        if let icon = item.icon, let image = IconImage.load(icon) {
+            IconImage(icon: icon, image: image)
+        } else if let url = item.revealURL, url.pathExtension == "app" {
             Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
                 .resizable()
                 .frame(width: 28, height: 28)
@@ -94,6 +96,37 @@ struct ItemRow: View {
                 .foregroundStyle(.secondary)
                 .help("Last used \(lastUsed.formatted(date: .abbreviated, time: .shortened))")
         }
+    }
+}
+
+/// A picture from disk in place of a symbol, like a project's app icon. iOS icons are
+/// stored square, so they get the rounded corners the Home Screen gives them.
+struct IconImage: View {
+    let icon: ImageIcon
+    let image: NSImage
+    var size: CGFloat = 28
+
+    var body: some View {
+        let picture = Image(nsImage: image).resizable().interpolation(.high).frame(width: size, height: size)
+        if icon.isSquare {
+            // Slightly smaller than a Mac icon's full frame, which has margins built in.
+            picture
+                .frame(width: size * 0.82, height: size * 0.82)
+                .clipShape(.rect(cornerRadius: size * 0.82 * 0.2237, style: .continuous))
+                .frame(width: size, height: size)
+        } else {
+            picture
+        }
+    }
+
+    /// Icons are read once and kept, since rows redraw often.
+    @MainActor private static var cache: [URL: NSImage] = [:]
+
+    @MainActor static func load(_ icon: ImageIcon) -> NSImage? {
+        if let image = cache[icon.url] { return image }
+        guard let image = NSImage(contentsOf: icon.url) else { return nil }
+        cache[icon.url] = image
+        return image
     }
 }
 

@@ -26,7 +26,7 @@ struct StacheApp: App {
                     DebugSnapshot.scheduleIfRequested()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .debugSelect)) { note in
-                    // "all" selects everything on the current page, "older" its older versions; "expand" opens every category.
+                    // "all" selects everything on the current page, "older" its older versions.
                     guard case .cleaner(let id) = model.selectedPage, let page = model.model(for: id) else { return }
                     let actions = (note.object as? String ?? "").split(separator: ",")
                     if actions.contains("all") { page.selectAll() }
@@ -34,12 +34,14 @@ struct StacheApp: App {
                     if actions.contains("first"), let item = page.sections.first?.items.first(where: \.isSelectable) {
                         page.toggle(item)
                     }
-                    if actions.contains("expand") {
-                        for section in page.sections where !page.isExpanded(section.category) {
-                            page.toggleExpanded(section.category)
-                        }
-                        for case .group(let group, _) in page.sections.flatMap(\.rows) where !page.isExpanded(group) {
-                            page.toggleExpanded(group)
+                    // "expand" opens everything; "expand=apple" opens only that category and its groups.
+                    if let expand = actions.first(where: { $0 == "expand" || $0.hasPrefix("expand=") }) {
+                        let only = expand.split(separator: "=").dropFirst().first.map(String.init)
+                        for section in page.sections where only == nil || section.category.id == only {
+                            if !page.isExpanded(section.category) { page.toggleExpanded(section.category) }
+                            for case .group(let group, _) in section.rows where !page.isExpanded(group) {
+                                page.toggleExpanded(group)
+                            }
                         }
                     }
                 }

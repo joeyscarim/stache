@@ -26,6 +26,8 @@ public struct CleanableItem: Identifiable, Sendable, Hashable {
     /// Items with the same group are listed together under one row that opens to show
     /// them, like each npx package under "npx packages".
     public var group: ItemGroup?
+    /// A picture shown in place of the symbol, like a project's app icon.
+    public var icon: ImageIcon?
 
     public init(
         id: String,
@@ -41,7 +43,8 @@ public struct CleanableItem: Identifiable, Sendable, Hashable {
         disabledReason: String? = nil,
         isTask: Bool = false,
         isOlderVersion: Bool = false,
-        group: ItemGroup? = nil
+        group: ItemGroup? = nil,
+        icon: ImageIcon? = nil
     ) {
         self.id = id
         self.categoryID = categoryID
@@ -57,6 +60,7 @@ public struct CleanableItem: Identifiable, Sendable, Hashable {
         self.isTask = isTask
         self.isOlderVersion = isOlderVersion
         self.group = group
+        self.icon = icon
     }
 
     public var isSelectable: Bool { disabledReason == nil }
@@ -104,12 +108,15 @@ public struct ItemGroup: Sendable, Hashable, Identifiable {
     public var subtitle: String?
     /// SF Symbol name.
     public var symbol: String
+    /// A picture shown in place of the symbol, like a project's app icon.
+    public var icon: ImageIcon?
 
-    public init(id: String, title: String, subtitle: String? = nil, symbol: String = "folder") {
+    public init(id: String, title: String, subtitle: String? = nil, symbol: String = "folder", icon: ImageIcon? = nil) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
         self.symbol = symbol
+        self.icon = icon
     }
 }
 
